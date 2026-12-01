@@ -56,7 +56,7 @@ class SpidCieEntryScreen extends StatelessWidget {
                                   ?.copyWith(fontWeight: FontWeight.w600),
                             ),
                             Text(
-                              kAppTagline,
+                              l10n.appTagline,
                               style: Theme.of(context)
                                   .textTheme
                                   .bodySmall
@@ -295,7 +295,7 @@ class _SpidProvidersStrip extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          'con il tuo gestore SPID',
+          context.l10n.spidProviders,
           style: Theme.of(context)
               .textTheme
               .bodySmall

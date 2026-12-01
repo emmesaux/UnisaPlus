@@ -120,6 +120,9 @@ class AppLocalizations {
       : 'Accedi con SPID o CIE per vedere orario, libretto, esami, tasse, mensa e la tua presenza.';
   String get loginWithSpid => isEnglish ? 'Log in with SPID' : 'Accedi con SPID';
   String get loginWithCie => isEnglish ? 'Log in with CIE' : 'Accedi con CIE';
+  String get appTagline => isEnglish ? 'Your Salerno campus in your pocket' : 'Il campus di Salerno in tasca';
+  String get spidProviders => isEnglish ? 'with your SPID provider' : 'con il tuo gestore SPID';
+  String get loginWebTitle => isEnglish ? 'Log in with SPID or CIE' : 'Accedi con SPID o CIE';
   String get orBrowseFreely => isEnglish ? 'Or browse freely' : 'Oppure consulta liberamente';
   String get freeRoomsNow => isEnglish ? 'Available rooms right now' : 'Aule libere adesso';
   String get freeRoomsNowSub => isEnglish

@@ -4,6 +4,7 @@ import 'package:app_links/app_links.dart';
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:webview_flutter/webview_flutter.dart';
+import '../l10n/app_localizations.dart';
 import '../services/auth_service.dart';
 import '../services/cieid_bridge.dart';
 import '../services/cineca_login_service.dart';
@@ -266,7 +267,7 @@ class _SpidCieLoginScreenState extends State<SpidCieLoginScreen> {
     final scheme = Theme.of(context).colorScheme;
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Accedi con SPID o CIE'),
+        title: Text(context.l10n.loginWebTitle),
         actions: [
           if (_initialUrl != null)
             IconButton(
