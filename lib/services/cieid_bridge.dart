@@ -70,8 +70,37 @@ class CieIdBridge {
     return false;
   }
 
+  /// Momento in cui l'app ha passato la richiesta a CieID: un ritorno è
+  /// accettato solo se arriva entro [_finestraRitorno] da qui, una volta.
+  static DateTime? _richiestaAperta;
+  static const _finestraRitorno = Duration(minutes: 10);
+
+  /// True se [url] è una pagina di prosecuzione dell'IdP CIE ufficiale:
+  /// solo https e solo host `idserver.servizicie.interno.gov.it` (o suoi
+  /// sottodomini, es. `ios.`). Qualsiasi altro indirizzo viene rifiutato,
+  /// così un link esterno non può caricare una pagina estranea dentro la
+  /// finestra di login.
+  static bool _isRitornoAmmesso(String url) {
+    final uri = Uri.tryParse(url);
+    if (uri == null || uri.scheme != 'https' || uri.hasPort && uri.port != 443) {
+      return false;
+    }
+    final host = uri.host.toLowerCase();
+    const base = 'idserver.servizicie.interno.gov.it';
+    return host == base || host.endsWith('.$base');
+  }
+
+  /// Consuma la richiesta in attesa: true solo se ce n'era una ancora valida.
+  static bool _consumaRichiesta() {
+    final aperta = _richiestaAperta;
+    _richiestaAperta = null;
+    return aperta != null &&
+        DateTime.now().difference(aperta) <= _finestraRitorno;
+  }
+
   /// Consegna [url] all'app CieID.
   static Future<CieIdEsito> apri(String url) async {
+    _richiestaAperta = DateTime.now();
     try {
       final res = await _canale.invokeMapMethod<String, dynamic>('open', {
         'url': url,
@@ -81,9 +110,10 @@ class CieIdBridge {
       switch (stato) {
         case 'ok':
           final ritorno = res?['url']?.toString();
-          if (ritorno != null && ritorno.isNotEmpty) {
+          if (ritorno != null && _isRitornoAmmesso(ritorno) && _consumaRichiesta()) {
             return CieIdEsito(CieIdStato.completato, url: ritorno);
           }
+          _richiestaAperta = null;
           return const CieIdEsito(CieIdStato.errore,
               messaggio: 'CieID non ha restituito la pagina di prosecuzione.');
         case 'launched':
@@ -113,13 +143,23 @@ class CieIdBridge {
   /// iOS: dal deep link con cui CieID riapre l'app
   /// (`it.unisaplus.app://https//...`) ricava l'URL https da ricaricare nella
   /// WebView, come fa la SceneDelegate dell'SDK ufficiale. Null se il link
-  /// non è un ritorno da CieID.
+  /// non è un ritorno da CieID, se nessuna richiesta a CieID è in attesa o
+  /// se punta fuori dall'IdP CIE ufficiale.
   static String? urlDiRitorno(String grezzo) {
     if (!grezzo.toLowerCase().startsWith('it.unisaplus.app:')) return null;
     final s = grezzo.replaceFirst('https//', 'https://');
     final i = s.indexOf('https://');
     if (i < 0) return null;
-    return s.substring(i);
+    final url = s.substring(i);
+    if (!_isRitornoAmmesso(url)) {
+      debugPrint('[CIEID] ritorno rifiutato: host non ammesso');
+      return null;
+    }
+    if (!_consumaRichiesta()) {
+      debugPrint('[CIEID] ritorno rifiutato: nessuna richiesta CieID in attesa');
+      return null;
+    }
+    return url;
   }
 
   /// Codici `ERROR` restituiti da CieID (RedirectionError dell'SDK Android).
