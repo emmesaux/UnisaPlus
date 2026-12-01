@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io' show Platform;
 import 'package:app_links/app_links.dart';
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -89,9 +90,13 @@ class _SpidCieLoginScreenState extends State<SpidCieLoginScreen> {
       _initialUrl = url;
       final controller = WebViewController()
         ..setJavaScriptMode(JavaScriptMode.unrestricted)
-        ..setUserAgent(
-          'Mozilla/5.0 (Linux; Android 14; Mobile) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Mobile Safari/537.36',
-        )
+        // User agent da browser mobile della piattaforma reale: alcune
+        // pagine degli identity provider rifiutano la WebView "nuda", ma
+        // l'app non deve dichiararsi un sistema diverso da quello su cui
+        // gira (su iPhone l'IdP CIE usa così il percorso iOS di CieID).
+        ..setUserAgent(Platform.isIOS
+            ? 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1'
+            : 'Mozilla/5.0 (Linux; Android 14; Mobile) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Mobile Safari/537.36')
         ..setNavigationDelegate(
           NavigationDelegate(
             onPageStarted: (_) {

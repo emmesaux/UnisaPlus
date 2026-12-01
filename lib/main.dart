@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'dart:async';
 import 'package:app_links/app_links.dart';
@@ -14,6 +15,10 @@ import 'services/settings_service.dart';
 import 'theme/app_theme.dart';
 
 Future<void> main() async {
+  // Nella versione pubblicata nessun log: alcuni messaggi di diagnostica
+  // contengono dati personali (matricola, risposte dei servizi) che non
+  // devono finire nel registro di sistema del telefono.
+  if (kReleaseMode) debugPrint = (String? message, {int? wrapWidth}) {};
   WidgetsFlutterBinding.ensureInitialized();
   await initializeDateFormatting('it_IT');
   await initializeDateFormatting('en_US');
