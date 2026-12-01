@@ -1,9 +1,12 @@
+import 'dart:async';
 import 'dart:convert';
+import 'package:app_links/app_links.dart';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
+import 'package:url_launcher/url_launcher.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 import '../services/adisurc_service.dart';
-import '../theme/app_theme.dart';
+import '../services/cieid_bridge.dart';
 
 /// Login mensa ADiSURC. La pagina ufficiale è una SPA Vue: il suo HTML è
 /// un template (`v-if=...`) che da solo mostra una pagina bianca. Per
@@ -38,11 +41,23 @@ class _AdisurcLoginScreenState extends State<AdisurcLoginScreen> {
   bool _completing = false;
   bool _checkingSession = false;
   String? _error;
+  StreamSubscription<String>? _appLinksSub;
 
   @override
   void initState() {
     super.initState();
     _caricaProviders();
+    // iOS: l'app CieID ci riapre con l'URL di prosecuzione del login CIE.
+    _appLinksSub = AppLinks().stringLinkStream.listen((grezzo) {
+      final ritorno = CieIdBridge.urlDiRitorno(grezzo);
+      if (ritorno != null) _controller?.loadRequest(Uri.parse(ritorno));
+    });
+  }
+
+  @override
+  void dispose() {
+    _appLinksSub?.cancel();
+    super.dispose();
   }
 
   Future<void> _caricaProviders() async {
@@ -85,26 +100,34 @@ class _AdisurcLoginScreenState extends State<AdisurcLoginScreen> {
   }
 
   String _nomeProvider(String idp, String url) {
-    final i = idp.toLowerCase();
-    if (i.contains('cie')) return 'CIE - Carta d’Identita Elettronica';
+    final decoded = Uri.decodeComponent(idp);
+    final i = decoded.toLowerCase();
+    if (i.contains('cie') || url.toLowerCase().contains('/cie/')) {
+      return 'CIE — Carta d’Identità Elettronica';
+    }
     const nomi = {
-      'arubaid': 'Aruba ID',
-      'posteid': 'Poste ID',
-      'infocertid': 'InfoCert ID',
-      'sielteid': 'Sielte ID',
+      'aruba': 'Aruba ID',
+      'poste': 'Poste ID',
+      'infocert': 'InfoCert ID',
+      'sielte': 'Sielte ID',
       'tim': 'TIM id',
-      'namirialid': 'Namirial ID',
+      'namirial': 'Namirial ID',
       'spiditalia': 'SpidItalia',
-      'lepidaid': 'Lepida ID',
-      'teamsystemid': 'TeamSystem ID',
-      'intesaid': 'Intesa ID',
-      'ehealthid': 'etnaHitech',
+      'lepida': 'Lepida ID',
+      'teamsystem': 'TeamSystem ID',
+      'intesa': 'Intesa ID',
+      'ehealth': 'etnaHitech',
+      'etnahitech': 'etnaHitech',
+      'infocamere': 'InfoCamere ID',
     };
     for (final e in nomi.entries) {
       if (i.contains(e.key)) return e.value;
     }
-    if (url.toLowerCase().contains('/cie/')) return 'CIE - Carta d’Identita Elettronica';
-    return idp.isEmpty ? 'Accedi' : idp;
+    final cleaned = decoded
+        .replaceAll(RegExp(r'^https?://'), '')
+        .replaceAll(RegExp(r'/.*$'), '')
+        .trim();
+    return cleaned.isEmpty ? 'Accedi con SPID' : cleaned;
   }
 
   void _apriProvider(_ProviderSpid p) {
@@ -119,10 +142,81 @@ class _AdisurcLoginScreenState extends State<AdisurcLoginScreen> {
             if (mounted) setState(() => _loading = false);
             await _readWebSession();
           },
+          onNavigationRequest: _onNavigationRequest,
         ),
       )
       ..loadRequest(Uri.parse(p.url));
     setState(() => _mostraWebView = true);
+  }
+
+  /// - URL dell'IdP CIE da consegnare all'app CieID: va passato con il
+  ///   ponte ufficiale e il risultato ricaricato in questa WebView, altrimenti
+  ///   il login CIE resta fermo su "certifica il dispositivo" (vedi
+  ///   [CieIdBridge]);
+  /// - schemi personalizzati (alcuni provider SPID per la conferma via app):
+  ///   una WebView non li apre da sola, si girano al sistema operativo.
+  NavigationDecision _onNavigationRequest(NavigationRequest request) {
+    if (CieIdBridge.isUrlPerCieId(request.url)) {
+      _avviaCieId(request.url);
+      return NavigationDecision.prevent;
+    }
+    final uri = Uri.tryParse(request.url);
+    if (uri != null && (uri.scheme == 'http' || uri.scheme == 'https')) {
+      return NavigationDecision.navigate;
+    }
+    if (uri != null) _apriAppEsterna(uri);
+    return NavigationDecision.prevent;
+  }
+
+  Future<void> _avviaCieId(String url) async {
+    final esito = await CieIdBridge.apri(url);
+    if (!mounted) return;
+    switch (esito.stato) {
+      case CieIdStato.completato:
+        _controller?.loadRequest(Uri.parse(esito.url!));
+      case CieIdStato.avviato:
+        break; // iOS: il ritorno arriva come deep link.
+      case CieIdStato.annullato:
+        if (!esito.ripiego) _mostraMessaggio(esito.messaggio);
+      case CieIdStato.nonInstallata:
+        _mostraMessaggio(esito.messaggio, store: true);
+      case CieIdStato.errore:
+        _mostraMessaggio(esito.messaggio);
+    }
+  }
+
+  void _mostraMessaggio(String? testo, {bool store = false}) {
+    if (testo == null) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(testo),
+          duration: const Duration(seconds: 6),
+          action: store
+              ? SnackBarAction(
+                  label: 'Installa',
+                  onPressed: () => launchUrl(
+                    Uri.parse(CieIdBridge.urlStore),
+                    mode: LaunchMode.externalApplication,
+                  ),
+                )
+              : null,
+        ),
+      );
+  }
+
+  Future<void> _apriAppEsterna(Uri uri) async {
+    try {
+      final aperto = await launchUrl(uri, mode: LaunchMode.externalApplication);
+      if (!aperto && mounted) {
+        setState(() => _error = 'App richiesta dal provider non disponibile.');
+      }
+    } catch (_) {
+      if (mounted) {
+        setState(() => _error = 'App richiesta dal provider non disponibile.');
+      }
+    }
   }
 
   Future<void> _readWebSession() async {
@@ -331,33 +425,68 @@ class _AdisurcLoginScreenState extends State<AdisurcLoginScreen> {
     if (_loading && _providers.isEmpty) {
       return const SizedBox.shrink();
     }
+    final scheme = Theme.of(context).colorScheme;
+    final textTheme = Theme.of(context).textTheme;
     return ListView(
       padding: const EdgeInsets.all(20),
       children: [
-        Text('Accedi al servizio mensa', style: Theme.of(context).textTheme.titleMedium),
-        const SizedBox(height: 4),
+        Text('Accedi al servizio mensa', style: textTheme.titleMedium),
+        const SizedBox(height: 8),
         Text(
-          'Scegli il tuo gestore di identita SPID o la CIE. L’accesso avviene sul sito ufficiale ADiSURC.',
-          style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
+          'Scegli il tuo gestore di identità SPID o la CIE. L’accesso avviene sul sito ufficiale ADiSURC.',
+          style: textTheme.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
         ),
-        const SizedBox(height: 16),
+        const SizedBox(height: 20),
         for (final p in _providers)
           Padding(
             padding: const EdgeInsets.only(bottom: 8),
-            child: OutlinedButton(
-              onPressed: () => _apriProvider(p),
-              style: OutlinedButton.styleFrom(alignment: Alignment.centerLeft, padding: const EdgeInsets.all(16)),
-              child: Row(
-                children: [
-                  Icon(
-                    p.nome.startsWith('CIE') ? Icons.credit_card : Icons.badge_outlined,
-                    size: 20,
-                    color: AppColors.mare,
+            child: Material(
+              color: scheme.surfaceContainerHigh,
+              borderRadius: BorderRadius.circular(8),
+              clipBehavior: Clip.antiAlias,
+              child: InkWell(
+                onTap: () => _apriProvider(p),
+                child: Container(
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(color: scheme.outlineVariant),
                   ),
-                  const SizedBox(width: 12),
-                  Expanded(child: Text(p.nome)),
-                  const Icon(Icons.chevron_right, size: 18),
-                ],
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 16,
+                  ),
+                  child: Row(
+                    children: [
+                      SizedBox(
+                        width: 24,
+                        child: Icon(
+                          p.nome.startsWith('CIE')
+                              ? Icons.credit_card_outlined
+                              : Icons.badge_outlined,
+                          size: 18,
+                          color: p.nome.startsWith('CIE')
+                              ? scheme.primary
+                              : scheme.onSurfaceVariant,
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Text(
+                          p.nome,
+                          style: textTheme.bodyLarge?.copyWith(
+                            color: scheme.onSurface,
+                            fontWeight: FontWeight.w500,
+                          ),
+                        ),
+                      ),
+                      Icon(
+                        Icons.chevron_right,
+                        size: 18,
+                        color: scheme.onSurfaceVariant,
+                      ),
+                    ],
+                  ),
+                ),
               ),
             ),
           ),

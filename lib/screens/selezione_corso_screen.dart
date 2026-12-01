@@ -291,10 +291,10 @@ class _Intestazione extends StatelessWidget {
   Widget build(BuildContext context) => Padding(
     padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
     child: Text(
-      testo.toUpperCase(),
-      style: Theme.of(context).textTheme.labelSmall?.copyWith(
+      testo,
+      style: Theme.of(context).textTheme.titleSmall?.copyWith(
         color: Theme.of(context).colorScheme.onSurfaceVariant,
-        letterSpacing: 0.8,
+        fontWeight: FontWeight.w600,
       ),
     ),
   );

@@ -100,14 +100,14 @@ class DettaglioAulaSheet extends StatelessWidget {
                 children: [
                   if (nomeEdificio.isNotEmpty)
                     Text(
-                      nomeEdificio.toUpperCase(),
+                      nomeEdificio,
                       style: AppTheme.codice(
-                        size: 11,
+                        size: 12,
                         color: scheme.primary,
-                        weight: FontWeight.w700,
+                        weight: FontWeight.w600,
                       ),
                     ),
-                  const SizedBox(height: 2),
+                  const SizedBox(height: 4),
                   Text(
                     aula.nome,
                     style: Theme.of(context).textTheme.headlineSmall,

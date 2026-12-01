@@ -8,6 +8,6 @@ void main() {
     // (vedi AuthService.restoreSession): lo si aspetta per intero così la
     // schermata di accesso compare anche senza un plugin di storage reale.
     await tester.pump(const Duration(seconds: 6));
-    expect(find.textContaining('Bentornato'), findsOneWidget);
+    expect(find.textContaining('SPID'), findsWidgets);
   });
 }

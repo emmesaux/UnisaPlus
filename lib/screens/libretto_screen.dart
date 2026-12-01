@@ -254,7 +254,7 @@ class _LibrettoScreenState extends State<LibrettoScreen> {
                 children: [
                   Expanded(
                     child: _StatBox(
-                      label: 'MEDIA PONDERATA',
+                      label: 'Media ponderata',
                       valore: stats.mediaPonderata.toStringAsFixed(2),
                       sottotitolo:
                           'Base laurea: ${stats.baseLaureaPonderata.toStringAsFixed(2)}/110',
@@ -264,7 +264,7 @@ class _LibrettoScreenState extends State<LibrettoScreen> {
                   const SizedBox(width: 12),
                   Expanded(
                     child: _StatBox(
-                      label: 'MEDIA ARITMETICA',
+                      label: 'Media aritmetica',
                       valore: stats.mediaAritmetica.toStringAsFixed(2),
                       sottotitolo:
                           'Base laurea: ${stats.baseLaureaAritmetica.toStringAsFixed(2)}/110',
@@ -284,8 +284,10 @@ class _LibrettoScreenState extends State<LibrettoScreen> {
                   ),
                   Text(
                     '${stats.cfuAcquisiti} / ${stats.cfuTotali} CFU',
-                    style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                      fontWeight: FontWeight.w700,
+                    style: AppTheme.numerico(
+                      size: 14,
+                      color: scheme.onSurface,
+                      weight: FontWeight.w600,
                     ),
                   ),
                 ],
@@ -430,35 +432,34 @@ class _LibrettoScreenState extends State<LibrettoScreen> {
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   Text(
-                    'VOTO DI LAUREA PREVISTO',
-                    style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                    'Voto di laurea previsto',
+                    style: Theme.of(context).textTheme.labelMedium?.copyWith(
                       color: scheme.primary,
-                      fontWeight: FontWeight.w700,
-                      letterSpacing: 0.8,
+                      fontWeight: FontWeight.w600,
                     ),
                   ),
                   if (numSimulatiAttivi > 0)
                     Container(
                       padding: const EdgeInsets.symmetric(
                         horizontal: 8,
-                        vertical: 3,
+                        vertical: 4,
                       ),
                       decoration: BoxDecoration(
                         color: scheme.primary,
-                        borderRadius: BorderRadius.circular(12),
+                        borderRadius: BorderRadius.circular(4),
                       ),
                       child: Text(
                         '+$numSimulatiAttivi esami simulati',
                         style: TextStyle(
                           color: scheme.onPrimary,
                           fontSize: 11,
-                          fontWeight: FontWeight.w600,
+                          fontWeight: FontWeight.w500,
                         ),
                       ),
                     ),
                 ],
               ),
-              const SizedBox(height: 10),
+              const SizedBox(height: 12),
               Row(
                 crossAxisAlignment: CrossAxisAlignment.baseline,
                 textBaseline: TextBaseline.alphabetic,
@@ -467,15 +468,17 @@ class _LibrettoScreenState extends State<LibrettoScreen> {
                     possibileLode
                         ? '110L'
                         : '$votoLaureaArrotondato',
-                    style: Theme.of(context).textTheme.displaySmall?.copyWith(
-                      fontWeight: FontWeight.w800,
+                    style: AppTheme.numerico(
+                      size: 36,
                       color: scheme.primary,
+                      weight: FontWeight.w600,
                     ),
                   ),
-                  const SizedBox(width: 6),
+                  const SizedBox(width: 8),
                   Text(
-                    '/ 110  (${votoLaureaGreggio.toStringAsFixed(2)})',
-                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                    '/ 110 (${votoLaureaGreggio.toStringAsFixed(2)})',
+                    style: AppTheme.codice(
+                      size: 13,
                       color: scheme.onSurfaceVariant,
                     ),
                   ),
@@ -486,17 +489,17 @@ class _LibrettoScreenState extends State<LibrettoScreen> {
                 children: [
                   Expanded(
                     child: _StatBox(
-                      label: 'BASE PONDERATA',
+                      label: 'Base ponderata',
                       valore: '${basePondSim.toStringAsFixed(2)}/110',
                       sottotitolo:
                           'Media: ${mediaPondSim.toStringAsFixed(2)}/30',
                       evidenzia: _usaMediaPonderata,
                     ),
                   ),
-                  const SizedBox(width: 10),
+                  const SizedBox(width: 12),
                   Expanded(
                     child: _StatBox(
-                      label: 'BASE ARITMETICA',
+                      label: 'Base aritmetica',
                       valore: '${baseAritSim.toStringAsFixed(2)}/110',
                       sottotitolo:
                           'Media: ${mediaAritSim.toStringAsFixed(2)}/30',
@@ -554,9 +557,10 @@ class _LibrettoScreenState extends State<LibrettoScreen> {
                   ),
                   Text(
                     '+${_puntiTesi.toStringAsFixed(1)} pt',
-                    style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                    style: AppTheme.numerico(
+                      size: 14,
                       color: scheme.primary,
-                      fontWeight: FontWeight.w700,
+                      weight: FontWeight.w600,
                     ),
                   ),
                 ],
@@ -591,7 +595,7 @@ class _LibrettoScreenState extends State<LibrettoScreen> {
                   Text(
                     'Simula esami mancanti',
                     style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                      fontWeight: FontWeight.w700,
+                      fontWeight: FontWeight.w600,
                     ),
                   ),
                   Text(
@@ -737,18 +741,19 @@ class _LibrettoScreenState extends State<LibrettoScreen> {
                       if (attivo)
                         Container(
                           padding: const EdgeInsets.symmetric(
-                            horizontal: 10,
+                            horizontal: 8,
                             vertical: 4,
                           ),
                           decoration: BoxDecoration(
                             color: scheme.primary,
-                            borderRadius: BorderRadius.circular(6),
+                            borderRadius: BorderRadius.circular(4),
                           ),
                           child: Text(
                             '$votoSim/30',
-                            style: TextStyle(
+                            style: AppTheme.numerico(
+                              size: 13,
                               color: scheme.onPrimary,
-                              fontWeight: FontWeight.w700,
+                              weight: FontWeight.w600,
                             ),
                           ),
                         )
@@ -830,26 +835,24 @@ class _StatBox extends StatelessWidget {
         children: [
           Text(
             label,
-            style: Theme.of(context).textTheme.labelSmall?.copyWith(
-              fontSize: 10,
-              letterSpacing: 0.5,
+            style: Theme.of(context).textTheme.bodySmall?.copyWith(
               color: evidenzia ? scheme.primary : scheme.onSurfaceVariant,
-              fontWeight: FontWeight.w700,
+              fontWeight: FontWeight.w500,
             ),
           ),
           const SizedBox(height: 4),
           Text(
             valore,
-            style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-              fontWeight: FontWeight.w800,
+            style: AppTheme.numerico(
+              size: 22,
               color: scheme.onSurface,
+              weight: FontWeight.w600,
             ),
           ),
-          const SizedBox(height: 2),
+          const SizedBox(height: 4),
           Text(
             sottotitolo,
             style: Theme.of(context).textTheme.bodySmall?.copyWith(
-              fontSize: 11,
               color: scheme.onSurfaceVariant,
             ),
           ),
@@ -939,10 +942,10 @@ class _EsameLibrettoCard extends StatelessWidget {
               ),
               child: Text(
                 esame.votoDisplay,
-                style: TextStyle(
+                style: AppTheme.numerico(
                   color: AppTheme.success,
-                  fontWeight: FontWeight.w800,
-                  fontSize: 15,
+                  weight: FontWeight.w600,
+                  size: 15,
                 ),
               ),
             )

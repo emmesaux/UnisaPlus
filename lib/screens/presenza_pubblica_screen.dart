@@ -5,6 +5,7 @@ import '../models/presenza.dart';
 import '../services/api_service.dart';
 import '../services/easybadge_service.dart';
 import '../theme/app_theme.dart';
+import '../widgets/scanner_qr.dart';
 import 'presenze_screen.dart';
 
 /// Rilevazione e consultazione presenze tramite la propria matricola, collegata
@@ -224,7 +225,7 @@ class _PresenzaPubblicaScreenState extends State<PresenzaPubblicaScreen> {
                 height: 280,
                 child: Stack(
                   children: [
-                    MobileScanner(onDetect: _scan),
+                    ScannerQr(onDetect: _scan),
                     Positioned(
                       top: 8,
                       right: 8,

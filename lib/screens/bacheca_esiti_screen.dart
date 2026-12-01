@@ -159,10 +159,10 @@ class _BachecaEsitiScreenState extends State<BachecaEsitiScreen> {
               'Nessun esito pubblicato in bacheca',
               textAlign: TextAlign.center,
               style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                fontWeight: FontWeight.w700,
+                fontWeight: FontWeight.w600,
               ),
             ),
-            const SizedBox(height: 6),
+            const SizedBox(height: 8),
             Text(
               'Quando i docenti pubblicheranno gli esiti degli appelli sostenuti, potrai consultarli, accettarli o rifiutarli da qui.',
               textAlign: TextAlign.center,
@@ -233,7 +233,7 @@ class _BachecaEsitiScreenState extends State<BachecaEsitiScreen> {
                           Text(
                             esito.insegnamento,
                             style: Theme.of(context).textTheme.titleSmall
-                                ?.copyWith(fontWeight: FontWeight.w700),
+                                ?.copyWith(fontWeight: FontWeight.w600),
                           ),
                           const SizedBox(height: 4),
                           if (esito.dataEsame.isNotEmpty)
@@ -261,10 +261,10 @@ class _BachecaEsitiScreenState extends State<BachecaEsitiScreen> {
                         children: [
                           Text(
                             esito.votoDisplay,
-                            style: TextStyle(
+                            style: AppTheme.numerico(
                               color: coloreBadge,
-                              fontWeight: FontWeight.w800,
-                              fontSize: 16,
+                              weight: FontWeight.w600,
+                              size: 16,
                             ),
                           ),
                           Text(
@@ -272,7 +272,7 @@ class _BachecaEsitiScreenState extends State<BachecaEsitiScreen> {
                             style: TextStyle(
                               color: coloreBadge,
                               fontSize: 10,
-                              fontWeight: FontWeight.w600,
+                              fontWeight: FontWeight.w500,
                             ),
                           ),
                         ],

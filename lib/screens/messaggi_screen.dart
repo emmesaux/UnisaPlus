@@ -348,23 +348,23 @@ class _MessaggiScreenState extends State<MessaggiScreen> {
                             Container(
                               padding: const EdgeInsets.symmetric(
                                 horizontal: 8,
-                                vertical: 3,
+                                vertical: 4,
                               ),
                               decoration: BoxDecoration(
                                 color: (isDipartimento
-                                        ? AppColors.mare
+                                        ? scheme.primary
                                         : AppColors.zolfo)
                                     .withValues(alpha: 0.16),
                                 borderRadius: BorderRadius.circular(4),
                               ),
                               child: Text(
-                                a.categoria.toUpperCase(),
+                                a.categoria,
                                 style: AppTheme.codice(
-                                  size: 10,
+                                  size: 11,
                                   color: isDipartimento
-                                      ? AppColors.mare
+                                      ? scheme.primary
                                       : scheme.onSurface,
-                                  weight: FontWeight.w700,
+                                  weight: FontWeight.w600,
                                 ),
                               ),
                             ),
@@ -460,18 +460,18 @@ class _DettaglioAvvisoSheetState extends State<_DettaglioAvvisoSheet> {
                 Container(
                   padding: const EdgeInsets.symmetric(
                     horizontal: 8,
-                    vertical: 3,
+                    vertical: 4,
                   ),
                   decoration: BoxDecoration(
-                    color: AppColors.mare.withValues(alpha: 0.15),
+                    color: scheme.primary.withValues(alpha: 0.15),
                     borderRadius: BorderRadius.circular(4),
                   ),
                   child: Text(
-                    widget.avviso.categoria.toUpperCase(),
+                    widget.avviso.categoria,
                     style: AppTheme.codice(
-                      size: 10,
-                      color: AppColors.mare,
-                      weight: FontWeight.w700,
+                      size: 11,
+                      color: scheme.primary,
+                      weight: FontWeight.w600,
                     ),
                   ),
                 ),

@@ -94,18 +94,23 @@ class CinecaLoginService {
   bool isTransientBounce(Uri uri) =>
       uri.host.toLowerCase() == 'unisa.openid.cineca.it';
 
-  /// Il callback HTTPS CINECA usato dal client UNISA termina nello schema
-  /// dell'app ufficiale. Registriamo entrambi gli schemi perché alcune
-  /// configurazioni restituiscono il nome storico `myunisalerno`, mentre
-  /// altre usano `unisa-prod`.
+  /// Il callback HTTPS CINECA (redirectUri sopra) termina sempre nello
+  /// schema `unisa-prod://`, deciso dal server in base al client_id
+  /// pubblico che usiamo (lo stesso dell'app ufficiale di ateneo): non è
+  /// configurabile da qui. `myunisalerno` resta per compatibilità con
+  /// configurazioni storiche che potrebbero ancora restituirlo.
+  ///
+  /// Va intercettato DENTRO la WebView: se arrivasse al sistema operativo,
+  /// sui telefoni con anche l'app ufficiale MyUniSalerno installata Android
+  /// chiederebbe con quale app aprirlo (entrambe rivendicano `unisa-prod`).
+  ///
+  /// `it.unisaplus.app` NON è un ritorno CINECA: è lo schema con cui l'app
+  /// CieID ci riapre su iOS (vedi `CieIdBridge.urlDiRitorno`).
   bool isAppHandback(String url) {
     final uri = Uri.tryParse(url);
     final normalized = url.toLowerCase();
     return (uri != null &&
-            (uri.scheme == 'myunisalerno' ||
-                uri.scheme == 'unisa-prod' ||
-                uri.scheme == 'it.unisaplus.app' ||
-                uri.scheme == 'it.studenti.uniapp')) ||
+            (uri.scheme == 'myunisalerno' || uri.scheme == 'unisa-prod')) ||
         normalized.startsWith('unisa-prod://') ||
         normalized.startsWith('myunisalerno://');
   }

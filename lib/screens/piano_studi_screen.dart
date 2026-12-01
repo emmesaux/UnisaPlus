@@ -400,9 +400,9 @@ class _PianoStudiScreenState extends State<PianoStudiScreen> {
                       ),
                       child: Text(
                         esame.cfuTesto,
-                        style: TextStyle(
-                          fontWeight: FontWeight.w700,
-                          fontSize: 12,
+                        style: AppTheme.codice(
+                          size: 12,
+                          weight: FontWeight.w600,
                           color: esame.superato
                               ? AppColors.smeraldo
                               : scheme.primary,
@@ -413,9 +413,8 @@ class _PianoStudiScreenState extends State<PianoStudiScreen> {
                     if (esame.codice.isNotEmpty)
                       Text(
                         'Cod. ${esame.codice}',
-                        style: TextStyle(
-                          fontFamily: 'monospace',
-                          fontSize: 11,
+                        style: AppTheme.codice(
+                          size: 11,
                           color: scheme.onSurfaceVariant,
                         ),
                       ),
@@ -426,11 +425,11 @@ class _PianoStudiScreenState extends State<PianoStudiScreen> {
                     ),
                   ],
                 ),
-                const SizedBox(height: 10),
+                const SizedBox(height: 12),
                 Text(
                   esame.descrizione,
                   style: Theme.of(ctx).textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.w700,
+                        fontWeight: FontWeight.w600,
                       ),
                 ),
                 const SizedBox(height: 16),
@@ -499,15 +498,13 @@ class _SezioneAnno extends StatelessWidget {
             Text(
               titoloAnno,
               style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: 0.2,
+                    fontWeight: FontWeight.w600,
                   ),
             ),
             Text(
               '$superati/${esami.length} completati · $cfuAnno CFU',
-              style: TextStyle(
-                fontSize: 11,
-                fontWeight: FontWeight.w600,
+              style: AppTheme.codice(
+                size: 11,
                 color: scheme.onSurfaceVariant,
               ),
             ),
@@ -599,19 +596,19 @@ class _EsameItemTile extends StatelessWidget {
                     style: TextStyle(
                       fontSize: 13.5,
                       fontWeight:
-                          esame.superato ? FontWeight.w700 : FontWeight.w500,
+                          esame.superato ? FontWeight.w600 : FontWeight.w500,
                       color: esame.superato
                           ? scheme.onSurface
                           : scheme.onSurface.withValues(alpha: 0.85),
                     ),
                   ),
-                  const SizedBox(height: 2),
+                  const SizedBox(height: 4),
                   Row(
                     children: [
                       Container(
                         padding: const EdgeInsets.symmetric(
                           horizontal: 6,
-                          vertical: 1.5,
+                          vertical: 2,
                         ),
                         decoration: BoxDecoration(
                           color: scheme.surfaceContainerHighest,

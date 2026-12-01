@@ -30,18 +30,18 @@ class AppSegmented<T> extends StatelessWidget {
     final index = segments.indexWhere((s) => s.value == value).clamp(0, n - 1);
 
     return Container(
-      height: 50,
+      height: 48,
       padding: const EdgeInsets.all(4),
       decoration: BoxDecoration(
-        color: scheme.surfaceContainerHighest.withValues(alpha: 0.6),
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: scheme.outlineVariant.withValues(alpha: 0.6)),
+        color: scheme.surfaceContainerHighest,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: scheme.outlineVariant),
       ),
       child: Stack(
         children: [
           // Indicatore scorrevole.
           AnimatedAlign(
-            duration: const Duration(milliseconds: 320),
+            duration: const Duration(milliseconds: 240),
             curve: Curves.easeOutCubic,
             alignment: n <= 1
                 ? Alignment.center
@@ -51,14 +51,7 @@ class AppSegmented<T> extends StatelessWidget {
               child: Container(
                 decoration: BoxDecoration(
                   color: scheme.primary,
-                  borderRadius: BorderRadius.circular(12),
-                  boxShadow: [
-                    BoxShadow(
-                      color: scheme.primary.withValues(alpha: 0.35),
-                      blurRadius: 10,
-                      offset: const Offset(0, 3),
-                    ),
-                  ],
+                  borderRadius: BorderRadius.circular(8),
                 ),
               ),
             ),
@@ -88,19 +81,15 @@ class AppSegmented<T> extends StatelessWidget {
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             if (seg.icon != null) ...[
-              AnimatedScale(
-                scale: selected ? 1.0 : 0.92,
-                duration: const Duration(milliseconds: 250),
-                child: Icon(seg.icon, size: 18, color: fg),
-              ),
-              const SizedBox(width: 6),
+              Icon(seg.icon, size: 18, color: fg),
+              const SizedBox(width: 8),
             ],
             Flexible(
               child: AnimatedDefaultTextStyle(
-                duration: const Duration(milliseconds: 250),
+                duration: const Duration(milliseconds: 240),
                 style: Theme.of(context).textTheme.labelLarge!.copyWith(
                       color: fg,
-                      fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                      fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
                     ),
                 child: Text(
                   seg.label,

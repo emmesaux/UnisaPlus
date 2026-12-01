@@ -34,6 +34,17 @@ android {
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode
         versionName = flutter.versionName
+
+        ndk {
+            // Allineamento pagine a 16 KB per Android 15+ / Google Play
+            abiFilters.addAll(listOf("armeabi-v7a", "arm64-v8a", "x86_64"))
+        }
+    }
+
+    packaging {
+        jniLibs {
+            useLegacyPackaging = false
+        }
     }
 
     signingConfigs {
@@ -56,6 +67,12 @@ android {
             }
         }
     }
+}
+
+dependencies {
+    // Aggiornamento CameraX a versione allineata a 16 KB per ML Kit / Mobile Scanner
+    implementation("androidx.camera:camera-core:1.4.1")
+    implementation("androidx.camera:camera-camera2:1.4.1")
 }
 
 flutter {

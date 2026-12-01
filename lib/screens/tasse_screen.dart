@@ -126,19 +126,24 @@ class _TasseScreenState extends State<TasseScreen> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'DA PAGARE',
-                        style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                        'Da pagare',
+                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
                           color: daPagareList.isNotEmpty
-                              ? AppTheme.warning
+                              ? (Theme.of(context).brightness == Brightness.dark
+                                  ? AppColors.zolfo
+                                  : const Color(0xFF945C06))
                               : scheme.onSurfaceVariant,
-                          fontWeight: FontWeight.w700,
+                          fontWeight: FontWeight.w600,
                         ),
                       ),
                       const SizedBox(height: 4),
                       Text(
                         '€ ${totDaPagare.toStringAsFixed(2)}',
-                        style: Theme.of(context).textTheme.headlineSmall
-                            ?.copyWith(fontWeight: FontWeight.w800),
+                        style: AppTheme.numerico(
+                          size: 22,
+                          color: scheme.onSurface,
+                          weight: FontWeight.w600,
+                        ),
                       ),
                       Text(
                         '${daPagareList.length} avvisi aperti',
@@ -158,17 +163,20 @@ class _TasseScreenState extends State<TasseScreen> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'TOTALE VERSATO',
-                        style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                        'Totale versato',
+                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
                           color: AppTheme.success,
-                          fontWeight: FontWeight.w700,
+                          fontWeight: FontWeight.w600,
                         ),
                       ),
                       const SizedBox(height: 4),
                       Text(
                         '€ ${totPagato.toStringAsFixed(2)}',
-                        style: Theme.of(context).textTheme.headlineSmall
-                            ?.copyWith(fontWeight: FontWeight.w800),
+                        style: AppTheme.numerico(
+                          size: 22,
+                          color: scheme.onSurface,
+                          weight: FontWeight.w600,
+                        ),
                       ),
                       Text(
                         '${pagateList.length} rate pagate',
@@ -247,7 +255,10 @@ class _TassaCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final pagata = tassa.pagata;
-    final coloreStato = pagata ? AppTheme.success : AppTheme.warning;
+    final warningInk = Theme.of(context).brightness == Brightness.dark
+        ? AppColors.zolfo
+        : const Color(0xFF945C06);
+    final coloreStato = pagata ? AppTheme.success : warningInk;
     final importoPulito = tassa.importo.contains('€')
         ? tassa.importo
         : '€ ${tassa.importo}';
@@ -256,12 +267,12 @@ class _TassaCard extends StatelessWidget {
       margin: const EdgeInsets.only(bottom: 12),
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: scheme.surface,
-        borderRadius: BorderRadius.circular(12),
+        color: scheme.surfaceContainerHigh,
+        borderRadius: BorderRadius.circular(8),
         border: Border.all(
           color: pagata
               ? scheme.outlineVariant
-              : AppTheme.warning.withValues(alpha: 0.6),
+              : AppTheme.warning.withValues(alpha: 0.5),
         ),
       ),
       child: Column(
@@ -279,17 +290,17 @@ class _TassaCard extends StatelessWidget {
                         padding: const EdgeInsets.only(bottom: 4),
                         child: Text(
                           'A.A. ${tassa.anno}',
-                          style: Theme.of(context).textTheme.labelSmall
-                              ?.copyWith(
-                                color: scheme.primary,
-                                fontWeight: FontWeight.w700,
-                              ),
+                          style: AppTheme.codice(
+                            size: 11,
+                            color: scheme.primary,
+                            weight: FontWeight.w600,
+                          ),
                         ),
                       ),
                     Text(
                       tassa.titolo,
                       style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                        fontWeight: FontWeight.w700,
+                        fontWeight: FontWeight.w600,
                       ),
                     ),
                   ],
@@ -301,26 +312,28 @@ class _TassaCard extends StatelessWidget {
                 children: [
                   Text(
                     importoPulito,
-                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                      fontWeight: FontWeight.w800,
+                    style: AppTheme.numerico(
+                      size: 16,
+                      color: scheme.onSurface,
+                      weight: FontWeight.w600,
                     ),
                   ),
                   const SizedBox(height: 4),
                   Container(
                     padding: const EdgeInsets.symmetric(
                       horizontal: 8,
-                      vertical: 3,
+                      vertical: 4,
                     ),
                     decoration: BoxDecoration(
                       color: coloreStato.withValues(alpha: 0.14),
-                      borderRadius: BorderRadius.circular(6),
+                      borderRadius: BorderRadius.circular(4),
                     ),
                     child: Text(
                       pagata ? 'Pagata' : 'Da pagare',
                       style: TextStyle(
                         color: coloreStato,
                         fontSize: 11,
-                        fontWeight: FontWeight.w700,
+                        fontWeight: FontWeight.w600,
                       ),
                     ),
                   ),

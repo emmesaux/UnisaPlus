@@ -252,7 +252,7 @@ class _AppelloCard extends StatelessWidget {
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
                     Text(DateFormat('d', 'it_IT').format(e.data), style: AppTheme.numerico(size: 22, color: scheme.onSurface)),
-                    Text(DateFormat('MMM', 'it_IT').format(e.data).toUpperCase(), style: AppTheme.codice(size: 11, color: scheme.onSurfaceVariant)),
+                    Text(DateFormat('MMM', 'it_IT').format(e.data), style: AppTheme.codice(size: 11, color: scheme.onSurfaceVariant)),
                     if (ora != null) Text(ora, style: AppTheme.codice(size: 11, color: colore)),
                   ],
                 ),

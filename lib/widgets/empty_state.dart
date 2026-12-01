@@ -33,7 +33,7 @@ class EmptyState extends StatelessWidget {
           children: [
             Icon(icon, size: 56, color: scheme.onSurfaceVariant),
             const SizedBox(height: 16),
-            Text(title, style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
+            Text(title, style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600)),
             const SizedBox(height: 8),
             Text(
               message,

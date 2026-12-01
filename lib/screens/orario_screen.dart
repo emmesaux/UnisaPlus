@@ -358,9 +358,9 @@ class _SelettoreSettimana extends StatelessWidget {
                     size: 16,
                     color: scheme.onSurfaceVariant,
                   ),
-                  const SizedBox(width: 6),
+                  const SizedBox(width: 8),
                   Text(
-                    '${fmt.format(weekStart).toUpperCase()} – ${fmt.format(fine).toUpperCase()}',
+                    '${fmt.format(weekStart)} – ${fmt.format(fine)}',
                     style: AppTheme.numerico(
                       size: 15,
                       color: scheme.onSurface,
@@ -373,8 +373,8 @@ class _SelettoreSettimana extends StatelessWidget {
                       borderRadius: BorderRadius.circular(4),
                       child: Container(
                         padding: const EdgeInsets.symmetric(
-                          horizontal: 7,
-                          vertical: 3,
+                          horizontal: 8,
+                          vertical: 4,
                         ),
                         decoration: BoxDecoration(
                           color: scheme.primary.withValues(alpha: 0.14),
@@ -384,11 +384,11 @@ class _SelettoreSettimana extends StatelessWidget {
                           ),
                         ),
                         child: Text(
-                          'OGGI',
+                          'Oggi',
                           style: AppTheme.codice(
-                            size: 10,
+                            size: 11,
                             color: scheme.primary,
-                            weight: FontWeight.w700,
+                            weight: FontWeight.w600,
                           ),
                         ),
                       ),
@@ -461,21 +461,22 @@ class _StripGiorni extends StatelessWidget {
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Text(
-                            DateFormat('E', 'it_IT')
-                                .format(giorno)
-                                .substring(0, 3)
-                                .toUpperCase(),
-                            style: AppTheme.codice(
-                              size: 10,
-                              color: isOggi
-                                  ? AppColors.zolfo
-                                  : haLezioni
-                                  ? scheme.onSurfaceVariant
-                                  : scheme.onSurfaceVariant.withValues(alpha: 0.5),
-                            ),
-                          ),
-                          const SizedBox(height: 2),
+                          Builder(builder: (_) {
+                            final d = DateFormat('E', 'it_IT').format(giorno);
+                            final label = d[0].toUpperCase() + d.substring(1, d.length > 3 ? 3 : d.length).toLowerCase();
+                            return Text(
+                              label,
+                              style: AppTheme.codice(
+                                size: 11,
+                                color: isOggi
+                                    ? AppColors.zolfo
+                                    : haLezioni
+                                    ? scheme.onSurfaceVariant
+                                    : scheme.onSurfaceVariant.withValues(alpha: 0.5),
+                              ),
+                            );
+                          }),
+                          const SizedBox(height: 4),
                           Text(
                             '${giorno.day}',
                             style: AppTheme.numerico(

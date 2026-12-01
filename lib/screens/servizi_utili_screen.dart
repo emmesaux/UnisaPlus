@@ -182,6 +182,16 @@ const List<ServizioUtileItem> kServiziUtili = [
     coloreBadge: Color(0xFF2E7D5B),
   ),
   ServizioUtileItem(
+    titolo: 'Benessere Studenti',
+    descrizione:
+        'Sportello di ascolto psicologico e servizi di supporto al benessere per studentesse e studenti.',
+    url: 'https://benessere.unisa.it/',
+    categoria: CategoriaServizio.supporto,
+    icona: Icons.favorite_border,
+    badge: 'Supporto Psicologico',
+    coloreBadge: Color(0xFF2E7D5B),
+  ),
+  ServizioUtileItem(
     titolo: 'Centro di Orientamento e Tutorato (CAOT)',
     descrizione:
         'Orientamento universitario per future matricole, passaggio di corso e supporto durante la carriera.',
@@ -273,7 +283,7 @@ class _ServiziUtiliScreenState extends State<ServiziUtiliScreen> {
             child: TextField(
               controller: _searchController,
               decoration: InputDecoration(
-                hintText: 'Cerca servizio, biblioteca, ADISURC, CUS...',
+                hintText: 'Cerca servizio',
                 prefixIcon: const Icon(Icons.search, size: 20),
                 suffixIcon: _ricerca.isNotEmpty
                     ? IconButton(
@@ -286,8 +296,8 @@ class _ServiziUtiliScreenState extends State<ServiziUtiliScreen> {
                     : null,
                 filled: true,
                 contentPadding: const EdgeInsets.symmetric(
-                  horizontal: 14,
-                  vertical: 10,
+                  horizontal: 16,
+                  vertical: 12,
                 ),
               ),
               onChanged: (v) => setState(() => _ricerca = v.trim()),
@@ -309,7 +319,9 @@ class _ServiziUtiliScreenState extends State<ServiziUtiliScreen> {
                   avatar: Icon(
                     cat.icon,
                     size: 16,
-                    color: sel ? scheme.onPrimary : scheme.onSurfaceVariant,
+                    color: sel
+                        ? scheme.onSecondaryContainer
+                        : scheme.onSurfaceVariant,
                   ),
                   label: Text(cat.label),
                   selected: sel,
@@ -320,7 +332,7 @@ class _ServiziUtiliScreenState extends State<ServiziUtiliScreen> {
             ),
           ),
 
-          const SizedBox(height: 6),
+          const SizedBox(height: 8),
 
           // Lista servizi
           Expanded(
@@ -352,7 +364,7 @@ class _ServiziUtiliScreenState extends State<ServiziUtiliScreen> {
                     ),
                   )
                 : ListView.builder(
-                    padding: const EdgeInsets.fromLTRB(16, 6, 16, 24),
+                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
                     itemCount: filtrati.length,
                     itemBuilder: (context, index) {
                       final item = filtrati[index];
@@ -378,6 +390,10 @@ class _ServizioCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final textTheme = Theme.of(context).textTheme;
+    final host = item.url
+        .replaceFirst('https://', '')
+        .replaceFirst(RegExp(r'/+$'), '');
 
     return Card(
       margin: const EdgeInsets.only(bottom: 12),
@@ -395,91 +411,61 @@ class _ServizioCard extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
+                crossAxisAlignment: CrossAxisAlignment.center,
                 children: [
                   Container(
-                    width: 44,
-                    height: 44,
+                    width: 40,
+                    height: 40,
                     decoration: BoxDecoration(
-                      color: (item.coloreBadge ?? scheme.primary)
-                          .withValues(alpha: 0.12),
-                      borderRadius: BorderRadius.circular(10),
+                      color: scheme.surfaceContainerHighest,
+                      borderRadius: BorderRadius.circular(8),
                     ),
                     child: Icon(
                       item.icona,
-                      color: item.coloreBadge ?? scheme.primary,
-                      size: 22,
+                      color: scheme.primary,
+                      size: 20,
                     ),
                   ),
                   const SizedBox(width: 12),
                   Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        if (item.badge != null) ...[
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 8,
-                              vertical: 3,
-                            ),
-                            decoration: BoxDecoration(
-                              color: (item.coloreBadge ?? scheme.primary)
-                                  .withValues(alpha: 0.12),
-                              borderRadius: BorderRadius.circular(4),
-                            ),
-                            child: Text(
-                              item.badge!,
-                              style: TextStyle(
-                                fontSize: 11,
-                                fontWeight: FontWeight.w700,
-                                color: item.coloreBadge ?? scheme.primary,
-                              ),
-                            ),
-                          ),
-                          const SizedBox(height: 6),
-                        ],
-                        Text(
-                          item.titolo,
-                          style: Theme.of(context)
-                              .textTheme
-                              .titleSmall
-                              ?.copyWith(fontWeight: FontWeight.w700),
-                        ),
-                      ],
+                    child: Text(
+                      item.titolo,
+                      style: textTheme.titleSmall?.copyWith(
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
                   ),
                   const SizedBox(width: 8),
                   Icon(
                     Icons.open_in_new,
                     size: 18,
-                    color: scheme.primary,
+                    color: scheme.onSurfaceVariant,
                   ),
                 ],
               ),
-              const SizedBox(height: 10),
+              const SizedBox(height: 12),
               Text(
                 item.descrizione,
-                style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                      color: scheme.onSurfaceVariant,
-                      height: 1.35,
-                    ),
+                style: textTheme.bodySmall?.copyWith(
+                  color: scheme.onSurfaceVariant,
+                  height: 1.4,
+                ),
               ),
-              const SizedBox(height: 8),
+              const SizedBox(height: 12),
               Row(
                 children: [
                   Icon(
                     Icons.link,
-                    size: 13,
-                    color: scheme.onSurfaceVariant.withValues(alpha: 0.7),
+                    size: 14,
+                    color: scheme.onSurfaceVariant,
                   ),
-                  const SizedBox(width: 4),
+                  const SizedBox(width: 8),
                   Expanded(
                     child: Text(
-                      item.url.replaceFirst('https://', '').replaceFirst(RegExp(r'/+$'), ''),
-                      style: TextStyle(
-                        fontFamily: 'monospace',
-                        fontSize: 11,
-                        color: scheme.onSurfaceVariant.withValues(alpha: 0.8),
+                      item.badge != null ? '$host · ${item.badge}' : host,
+                      style: AppTheme.codice(
+                        size: 11.5,
+                        color: scheme.onSurfaceVariant,
                       ),
                       overflow: TextOverflow.ellipsis,
                     ),

@@ -25,13 +25,9 @@ class AppLogo extends StatelessWidget {
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(borderRadius),
-        boxShadow: [
-          BoxShadow(
-            color: AppColors.inchiostro.withValues(alpha: 0.12),
-            blurRadius: size * 0.15,
-            offset: Offset(0, size * 0.05),
-          ),
-        ],
+        border: Border.all(
+          color: Theme.of(context).colorScheme.outlineVariant,
+        ),
       ),
       clipBehavior: Clip.antiAlias,
       child: Image.asset(

@@ -11,8 +11,9 @@ class AppColors {
   static const pietra = Color(0xFFECEAE2); // sfondo chiaro, grigio caldo
   static const pietraAlta = Color(0xFFE2DFD4); // superfici leggermente rilevate
   static const zolfo = Color(0xFFE8A33D); // libero / attivo
-  static const mare = Color(0xFF16474D); // brand, primario
+  static const mare = Color(0xFF16474D); // brand, primario su chiaro
   static const mareChiaro = Color(0xFF2A6B73);
+  static const mareSuScuro = Color(0xFF66B9C3); // primario leggibile su fondo scuro
   static const corallo = Color(0xFFC1443C); // occupato / errore
   static const smeraldo = Color(0xFF2E7D5B); // superato / successo
   static const verde = Color(0xFF2E7D5B);
@@ -64,28 +65,41 @@ class AppTheme {
           headlineMedium: display.headlineMedium?.copyWith(color: onSurface, fontWeight: FontWeight.w600, letterSpacing: -0.2),
           headlineSmall: display.headlineSmall?.copyWith(color: onSurface, fontWeight: FontWeight.w600),
           titleLarge: display.titleLarge?.copyWith(color: onSurface, fontWeight: FontWeight.w600),
-          titleMedium: body.titleMedium?.copyWith(color: onSurface, fontWeight: FontWeight.w600),
-          titleSmall: body.titleSmall?.copyWith(color: onSurface, fontWeight: FontWeight.w600),
-          bodyLarge: body.bodyLarge?.copyWith(color: onSurface),
-          bodyMedium: body.bodyMedium?.copyWith(color: onSurface),
-          bodySmall: body.bodySmall?.copyWith(color: onSurfaceMuted),
-          labelLarge: body.labelLarge?.copyWith(color: onSurface, fontWeight: FontWeight.w600),
+          titleMedium: body.titleMedium?.copyWith(color: onSurface, fontWeight: FontWeight.w500),
+          titleSmall: body.titleSmall?.copyWith(color: onSurface, fontWeight: FontWeight.w500),
+          bodyLarge: body.bodyLarge?.copyWith(color: onSurface, fontWeight: FontWeight.w400),
+          bodyMedium: body.bodyMedium?.copyWith(color: onSurface, fontWeight: FontWeight.w400),
+          bodySmall: body.bodySmall?.copyWith(color: onSurfaceMuted, fontWeight: FontWeight.w400),
+          labelLarge: body.labelLarge?.copyWith(color: onSurface, fontWeight: FontWeight.w500),
         )
         .apply(bodyColor: onSurface, displayColor: onSurface);
   }
 
   /// Font tabulare per orari, numeri di aula e codici: Space Grotesk.
   static TextStyle numerico({double size = 20, Color? color, FontWeight weight = FontWeight.w600}) =>
-      GoogleFonts.spaceGrotesk(fontSize: size, fontWeight: weight, color: color, letterSpacing: -0.2);
+      GoogleFonts.spaceGrotesk(
+        fontSize: size,
+        fontWeight: weight,
+        color: color,
+        letterSpacing: size >= 18 ? -0.2 : 0,
+        fontFeatures: const [FontFeature.tabularFigures()],
+      );
 
   /// Font per codici letterali (matricola, codice aula): IBM Plex Mono,
   /// usato solo dove il contenuto e davvero un codice, non come decoro.
   static TextStyle codice({double size = 13, Color? color, FontWeight weight = FontWeight.w500}) =>
-      GoogleFonts.ibmPlexMono(fontSize: size, fontWeight: weight, color: color, letterSpacing: 0.2);
+      GoogleFonts.ibmPlexMono(
+        fontSize: size,
+        fontWeight: weight,
+        color: color,
+        letterSpacing: 0.2,
+        fontFeatures: const [FontFeature.tabularFigures()],
+      );
 
   static ThemeData light() {
     const onSurface = AppColors.inchiostro;
     const onSurfaceMuted = AppColors.nebbia;
+    final hairline = AppColors.inchiostro.withValues(alpha: 0.10);
     final scheme = ColorScheme.fromSeed(
       seedColor: AppColors.mare,
       brightness: Brightness.light,
@@ -96,38 +110,43 @@ class AppTheme {
       error: AppColors.corallo,
       onError: Colors.white,
       surface: AppColors.pietra,
-      surfaceContainerHigh: Colors.white,
+      surfaceContainerHigh: const Color(0xFFFDFCF9),
       surfaceContainerHighest: AppColors.pietraAlta,
       onSurface: onSurface,
       onSurfaceVariant: onSurfaceMuted,
-      outline: AppColors.nebbiaChiara,
-      outlineVariant: AppColors.nebbiaChiara,
+      outline: AppColors.inchiostro.withValues(alpha: 0.18),
+      outlineVariant: hairline,
     );
     return _base(scheme, onSurface, onSurfaceMuted);
   }
 
   static ThemeData dark() {
     const onSurface = AppColors.pietra;
-    const onSurfaceMuted = AppColors.nebbiaChiara;
+    const onSurfaceMuted = Color(0xFFA2AAB8);
+    final hairline = AppColors.pietra.withValues(alpha: 0.10);
     final scheme = ColorScheme.fromSeed(
-      seedColor: AppColors.mareChiaro,
+      seedColor: AppColors.mareSuScuro,
       brightness: Brightness.dark,
-      primary: AppColors.mareChiaro,
+      primary: AppColors.mareSuScuro,
+      onPrimary: const Color(0xFF0E1418),
       secondary: AppColors.zolfo,
-      error: const Color(0xFFE2857E),
-      surface: const Color(0xFF14181F),
-      surfaceContainerHigh: const Color(0xFF1E232C),
-      surfaceContainerHighest: const Color(0xFF262C37),
+      onSecondary: AppColors.inchiostro,
+      error: const Color(0xFFE58B84),
+      onError: const Color(0xFF1F0C0B),
+      surface: const Color(0xFF13171E),
+      surfaceContainerHigh: const Color(0xFF1B202A),
+      surfaceContainerHighest: const Color(0xFF232936),
       onSurface: onSurface,
       onSurfaceVariant: onSurfaceMuted,
-      outline: const Color(0xFF3A4150),
-      outlineVariant: const Color(0xFF3A4150),
+      outline: AppColors.pietra.withValues(alpha: 0.20),
+      outlineVariant: hairline,
     );
     return _base(scheme, onSurface, onSurfaceMuted);
   }
 
   static ThemeData _base(ColorScheme scheme, Color onSurface, Color onSurfaceMuted) {
     final textTheme = _textTheme(onSurface, onSurfaceMuted);
+    final isDark = scheme.brightness == Brightness.dark;
     return ThemeData(
       useMaterial3: true,
       colorScheme: scheme,
@@ -146,7 +165,7 @@ class AppTheme {
         elevation: 0,
         color: scheme.surfaceContainerHigh,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(4),
+          borderRadius: BorderRadius.circular(8),
           side: BorderSide(color: scheme.outlineVariant),
         ),
         margin: EdgeInsets.zero,
@@ -154,15 +173,22 @@ class AppTheme {
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(
           padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 24),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
           textStyle: textTheme.labelLarge,
         ),
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
+          foregroundColor: isDark ? scheme.onSurface : scheme.primary,
           padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 24),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
           side: BorderSide(color: scheme.outline),
+          textStyle: textTheme.labelLarge,
+        ),
+      ),
+      textButtonTheme: TextButtonThemeData(
+        style: TextButton.styleFrom(
+          foregroundColor: scheme.primary,
           textStyle: textTheme.labelLarge,
         ),
       ),
@@ -171,16 +197,16 @@ class AppTheme {
         fillColor: scheme.surfaceContainerHigh,
         contentPadding: const EdgeInsets.symmetric(vertical: 16, horizontal: 16),
         border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(4),
+          borderRadius: BorderRadius.circular(8),
           borderSide: BorderSide(color: scheme.outlineVariant),
         ),
         enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(4),
+          borderRadius: BorderRadius.circular(8),
           borderSide: BorderSide(color: scheme.outlineVariant),
         ),
         focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(4),
-          borderSide: BorderSide(color: scheme.primary, width: 1.4),
+          borderRadius: BorderRadius.circular(8),
+          borderSide: BorderSide(color: scheme.primary, width: 1.5),
         ),
       ),
       navigationBarTheme: NavigationBarThemeData(

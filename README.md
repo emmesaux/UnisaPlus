@@ -39,7 +39,7 @@ Nessun server intermedio, nessun tracciamento: l'app dialoga direttamente dal tu
 - **Servizi e collegamenti utili** — Hub rapido con link diretti e verificati a Biblioteche di Ateneo, ADISURC Campania, CUS Salerno, CLA, Tirocini & Placement e supporto Disabilità/DSA.
 - **Aule libere in tempo reale** — Mappa dello stato di occupazione di tutte le aule del campus (per edificio e fascia oraria) basata sui dati live di `EasyRoom`.
 - **Avvisi di Ateneo e Dipartimento** — Doppia bacheca aggiornata in tempo reale con i comunicati ufficiali dell'Ateneo (`web.unisa.it`) e la bacheca didattica del proprio Dipartimento.
-- **Supporto multi-carriera** — Se hai più matricole o carriere attive (es. triennale conclusa e magistrale in corso), puoi passare da una carriera all'altra in qualsiasi momento.
+- **Carriera attiva** — Se hai più carriere (es. triennale conclusa e magistrale in corso), l'app mostra i dati della carriera attiva restituita dall'Ateneo al login.
 
 ## Design System, Icone & Animazioni (In Sviluppo)
 
@@ -55,7 +55,7 @@ Non tutto richiede il login universitario. Anche dalla schermata iniziale, **sen
 | Funzione senza login | Cosa permette di fare |
 |---|---|
 | **Mappa dei Campus ed Aule** | Esplora la mappa interattiva degli edifici di Fisciano e Baronissi e consulta le planimetrie di piano con le aule cliccabili |
-| **Rileva e consulta presenze** | Timbra la presenza in aula inserendo una o più matricole e inquadrando il QR del docente (ricorda automaticamente l'ultima matricola usata) e consulta il riepilogo frequenza corso per corso |
+| **Rileva e consulta presenze** | Timbra la tua presenza in aula con la tua matricola inquadrando il QR del docente (ricorda automaticamente l'ultima matricola usata) e consulta il riepilogo frequenza corso per corso |
 | **Aule libere** | Verifica quali aule di ciascun edificio sono libere adesso o per il resto della giornata |
 | **Orario corsi** | Scegli corso di laurea, anno e partizione per consultare l'orario completo delle lezioni |
 | **Servizi e link utili** | Consulta le informazioni su Biblioteche, ADISURC, CUS Salerno e contatti di Ateneo |

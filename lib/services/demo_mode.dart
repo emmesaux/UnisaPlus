@@ -8,17 +8,11 @@ import 'cineca_rest_service.dart';
 import 'easycourse_combo_service.dart';
 import 'mensa_qr_service.dart';
 
-/// Modalità dimostrativa per la verifica App Store (Guideline 2.1a).
+/// Modalità dimostrativa pubblica con dati di esempio.
 ///
-/// Apple richiede di poter verificare TUTTE le funzioni, comprese quelle
-/// dietro login SPID/CIE (orario, libretto, esami, presenze, saldo mensa).
-/// Poiché l'accesso reale usa credenziali personali SPID/CIE non condivisibili
-/// e l'app non ha un backend proprio, si fornisce — come esplicitamente
-/// consentito da Apple — una modalità dimostrativa che popola le schermate con
-/// dati di esempio, senza alcuna chiamata ai servizi dell'ateneo.
-///
-/// Si attiva dalla schermata d'ingresso con le credenziali comunicate nelle
-/// "App Review Information". Non è pubblicizzata agli utenti reali.
+/// Consente a qualsiasi utente (e ai revisori degli store) di esplorare
+/// tutte le schermate dell'app (orario, libretto, esami, presenze, saldo mensa)
+/// con dati fittizi di esempio prima di effettuare l'accesso reale con SPID/CIE.
 class DemoMode {
   DemoMode._();
 
@@ -27,14 +21,6 @@ class DemoMode {
   static final ValueNotifier<bool> active = ValueNotifier<bool>(false);
 
   static bool get isActive => active.value;
-
-  // Credenziali per i recensori (comunicate nelle App Review Information).
-  static const String reviewerUser = 'appstore.review';
-  static const String reviewerPass = 'UnisaDemo2026';
-
-  static bool matches(String user, String pass) =>
-      user.trim().toLowerCase() == reviewerUser &&
-      pass.trim() == reviewerPass;
 
   static void enable() => active.value = true;
   static void disable() => active.value = false;

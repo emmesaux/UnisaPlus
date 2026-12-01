@@ -2,8 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import '../l10n/app_localizations.dart';
 import '../services/auth_service.dart';
-import '../services/demo_mode.dart';
 import '../services/settings_service.dart';
+import '../theme/app_theme.dart';
 import '../widgets/app_arrow.dart';
 import '../widgets/app_logo.dart';
 import 'aule_libere_screen.dart';
@@ -43,7 +43,7 @@ class SpidCieEntryScreen extends StatelessWidget {
                   Row(
                     children: [
                       const AppLogo(size: 48, borderRadius: 12),
-                      const SizedBox(width: 14),
+                      const SizedBox(width: 12),
                       Expanded(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
@@ -53,7 +53,7 @@ class SpidCieEntryScreen extends StatelessWidget {
                               style: Theme.of(context)
                                   .textTheme
                                   .headlineSmall
-                                  ?.copyWith(fontWeight: FontWeight.w800),
+                                  ?.copyWith(fontWeight: FontWeight.w600),
                             ),
                             Text(
                               kAppTagline,
@@ -67,12 +67,22 @@ class SpidCieEntryScreen extends StatelessWidget {
                       ),
                       IconButton(
                         tooltip: l10n.toggleLanguageTooltip,
-                        // La bandierina riflette la lingua effettivamente mostrata
-                        // (scelta manuale o, se assente, quella di sistema), così
-                        // all'avvio non è mai incoerente con i testi.
-                        icon: Text(
-                          l10n.isEnglish ? '🇬🇧' : '🇮🇹',
-                          style: const TextStyle(fontSize: 20),
+                        icon: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 4,
+                          ),
+                          decoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(4),
+                            border: Border.all(color: scheme.outlineVariant),
+                          ),
+                          child: Text(
+                            l10n.isEnglish ? 'EN' : 'IT',
+                            style: AppTheme.codice(
+                              size: 12,
+                              color: scheme.onSurface,
+                            ),
+                          ),
                         ),
                         onPressed: () {
                           SettingsService.instance.setLocale(
@@ -93,17 +103,17 @@ class SpidCieEntryScreen extends StatelessWidget {
                   ),
                   const SizedBox(height: 28),
                   Text(
-                    '${l10n.welcomeTo} $kAppName',
+                    l10n.welcomeTo,
                     style: Theme.of(context).textTheme.headlineMedium,
                   ),
-                  const SizedBox(height: 6),
+                  const SizedBox(height: 8),
                   Text(
                     l10n.loginSubtitle,
                     style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                       color: scheme.onSurfaceVariant,
                     ),
                   ),
-                  const SizedBox(height: 32),
+                  const SizedBox(height: 28),
                   FilledButton.icon(
                     icon: Container(
                       padding: const EdgeInsets.all(3),
@@ -196,12 +206,11 @@ class SpidCieEntryScreen extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(height: 16),
-                  // Accesso dimostrativo per la verifica App Store (Apple
-                  // Guideline 2.1a): mostra dati di esempio su tutte le
-                  // schermate, senza SPID/CIE. Credenziali nelle note di review.
+                  // Accesso dimostrativo pubblico con dati di esempio per esplorare
+                  // l'app prima di autenticarsi con SPID/CIE.
                   OutlinedButton.icon(
                     onPressed: () => _apriDemo(context),
-                    icon: const Icon(Icons.verified_user_outlined, size: 18),
+                    icon: const Icon(Icons.visibility_outlined, size: 18),
                     label: Text(l10n.demoMode),
                     style: OutlinedButton.styleFrom(
                       foregroundColor: scheme.onSurfaceVariant,
@@ -245,83 +254,12 @@ class SpidCieEntryScreen extends StatelessWidget {
     );
   }
 
-  /// Dialog per i recensori App Store: inserendo le credenziali comunicate
-  /// nelle "App Review Information" si entra in modalità dimostrativa, con
-  /// dati di esempio su orario, libretto, esami, presenze e saldo mensa.
-  void _apriDemo(BuildContext context) {
-    final userCtrl = TextEditingController();
-    final passCtrl = TextEditingController();
-    showDialog<void>(
-      context: context,
-      builder: (ctx) {
-        String? errore;
-        return StatefulBuilder(
-          builder: (ctx, setStateDialog) {
-            Future<void> accedi() async {
-              if (!DemoMode.matches(userCtrl.text, passCtrl.text)) {
-                setStateDialog(() => errore = 'Credenziali non valide.');
-                return;
-              }
-              await authService.loginDemo();
-              if (!ctx.mounted) return;
-              Navigator.of(ctx).pop();
-              onLoggedIn();
-            }
-
-            return AlertDialog(
-              title: const Text('Accesso dimostrativo'),
-              content: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Text(
-                    'Riservato alla verifica App Store. Mostra dati di esempio '
-                    'su tutte le schermate, senza SPID/CIE.',
-                  ),
-                  const SizedBox(height: 16),
-                  TextField(
-                    controller: userCtrl,
-                    autocorrect: false,
-                    enableSuggestions: false,
-                    decoration: const InputDecoration(
-                      labelText: 'Utente',
-                      border: OutlineInputBorder(),
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  TextField(
-                    controller: passCtrl,
-                    obscureText: true,
-                    decoration: const InputDecoration(
-                      labelText: 'Password',
-                      border: OutlineInputBorder(),
-                    ),
-                    onSubmitted: (_) => accedi(),
-                  ),
-                  if (errore != null) ...[
-                    const SizedBox(height: 12),
-                    Text(
-                      errore!,
-                      style: TextStyle(color: Theme.of(ctx).colorScheme.error),
-                    ),
-                  ],
-                ],
-              ),
-              actions: [
-                TextButton(
-                  onPressed: () => Navigator.of(ctx).pop(),
-                  child: const Text('Annulla'),
-                ),
-                FilledButton(
-                  onPressed: accedi,
-                  child: const Text('Accedi'),
-                ),
-              ],
-            );
-          },
-        );
-      },
-    );
+  /// Avvia la modalità dimostrativa pubblica con dati di esempio,
+  /// accessibile a qualsiasi utente prima del login reale con SPID/CIE.
+  Future<void> _apriDemo(BuildContext context) async {
+    await authService.loginDemo();
+    if (!context.mounted) return;
+    onLoggedIn();
   }
 }
 

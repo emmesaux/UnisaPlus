@@ -470,14 +470,14 @@ class _DettaglioAulaSheet extends StatelessWidget {
                 children: [
                   if (nomeEdificio.isNotEmpty)
                     Text(
-                      nomeEdificio.toUpperCase(),
+                      nomeEdificio,
                       style: AppTheme.codice(
-                        size: 11,
+                        size: 12,
                         color: scheme.primary,
-                        weight: FontWeight.w700,
+                        weight: FontWeight.w600,
                       ),
                     ),
-                  const SizedBox(height: 2),
+                  const SizedBox(height: 4),
                   Text(
                     aula.nome,
                     style: Theme.of(context).textTheme.headlineSmall,
@@ -495,7 +495,7 @@ class _DettaglioAulaSheet extends StatelessWidget {
 
         // Banner stato attuale
         Container(
-          padding: const EdgeInsets.all(14),
+          padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
             color: statoColore.withValues(alpha: 0.12),
             borderRadius: BorderRadius.circular(8),
@@ -510,7 +510,7 @@ class _DettaglioAulaSheet extends StatelessWidget {
                     : Icons.schedule_outlined,
                 color: statoColore,
               ),
-              const SizedBox(width: 10),
+              const SizedBox(width: 12),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -519,10 +519,10 @@ class _DettaglioAulaSheet extends StatelessWidget {
                       statoTitolo,
                       style: Theme.of(context).textTheme.titleSmall?.copyWith(
                         color: statoColore,
-                        fontWeight: FontWeight.w700,
+                        fontWeight: FontWeight.w600,
                       ),
                     ),
-                    const SizedBox(height: 2),
+                    const SizedBox(height: 4),
                     Text(
                       statoSottotitolo,
                       style: Theme.of(context).textTheme.bodySmall,

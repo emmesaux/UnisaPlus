@@ -7,6 +7,7 @@ import '../models/presenza.dart';
 import '../services/auth_service.dart';
 import '../services/easybadge_service.dart';
 import '../theme/app_theme.dart';
+import '../widgets/scanner_qr.dart';
 import 'presenze_screen.dart';
 
 /// Tesserino universitario digitale, rilevazione presenza e consultazione
@@ -216,7 +217,7 @@ class _BadgeScreenState extends State<BadgeScreen> {
                           Container(
                             padding: const EdgeInsets.symmetric(
                               horizontal: 8,
-                              vertical: 3,
+                              vertical: 4,
                             ),
                             decoration: BoxDecoration(
                               color: const Color(
@@ -225,11 +226,11 @@ class _BadgeScreenState extends State<BadgeScreen> {
                               borderRadius: BorderRadius.circular(4),
                             ),
                             child: Text(
-                              user!.userType.toUpperCase(),
+                              user!.userType,
                               style: AppTheme.codice(
-                                size: 10,
+                                size: 11,
                                 color: const Color(0xFF7CE2B3),
-                                weight: FontWeight.w600,
+                                weight: FontWeight.w500,
                               ),
                             ),
                           ),
@@ -415,7 +416,7 @@ class _BadgeScreenState extends State<BadgeScreen> {
                 height: 300,
                 child: Stack(
                   children: [
-                    MobileScanner(onDetect: _onDetect),
+                    ScannerQr(onDetect: _onDetect),
                     Positioned(
                       top: 8,
                       right: 8,

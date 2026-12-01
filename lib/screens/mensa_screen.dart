@@ -8,6 +8,7 @@ import '../services/adisurc_service.dart';
 import '../services/auth_service.dart';
 import '../services/mensa_qr_service.dart';
 import '../theme/app_theme.dart';
+import '../widgets/scanner_qr.dart';
 
 /// Mensa: saldo del borsellino ADiSURC, QR di accesso reale e menù giornaliero/settimanale.
 class MensaScreen extends StatefulWidget {
@@ -67,6 +68,9 @@ class _MensaScreenState extends State<MensaScreen> {
   }
 
   Future<void> _onDetectAssociazione(BarcodeCapture capture) async {
+    // Lo scanner analizza ogni fotogramma: senza questo controllo lo stesso
+    // QR verrebbe associato più volte prima che lo scanner si chiuda.
+    if (!_scanningAssociazione) return;
     final raw =
         capture.barcodes.isNotEmpty ? capture.barcodes.first.rawValue : null;
     if (raw == null) return;
@@ -171,7 +175,7 @@ class _MensaScreenState extends State<MensaScreen> {
                 height: 280,
                 child: Stack(
                   children: [
-                    MobileScanner(onDetect: _onDetectAssociazione),
+                    ScannerQr(onDetect: _onDetectAssociazione),
                     Positioned(
                       top: 8,
                       right: 8,
@@ -285,7 +289,7 @@ class _MensaScreenState extends State<MensaScreen> {
                 if (selezionato.settimanaLabel.isNotEmpty) ...[
                   Container(
                     padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
+                      horizontal: 12,
                       vertical: 4,
                     ),
                     decoration: BoxDecoration(
@@ -293,11 +297,11 @@ class _MensaScreenState extends State<MensaScreen> {
                       borderRadius: BorderRadius.circular(4),
                     ),
                     child: Text(
-                      selezionato.settimanaLabel.toUpperCase(),
+                      selezionato.settimanaLabel,
                       style: AppTheme.codice(
-                        size: 11,
+                        size: 12,
                         color: scheme.primary,
-                        weight: FontWeight.w700,
+                        weight: FontWeight.w600,
                       ),
                     ),
                   ),

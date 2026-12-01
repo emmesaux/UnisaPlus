@@ -31,18 +31,17 @@ class AltroScreen extends StatelessWidget {
         Scaffold(appBar: AppBar(title: Text(titolo)), body: body);
 
     return ListView(
-      padding: const EdgeInsets.fromLTRB(20, 12, 20, 100),
+      padding: const EdgeInsets.fromLTRB(20, 16, 20, 100),
       children: [
         _SezioneHeader(titolo: l10n.secCarriera),
-        const SizedBox(height: 10),
+        const SizedBox(height: 8),
         _TileGrid(tiles: [
           _TileData(Icons.auto_stories_outlined, 'Libretto', AppColors.mare,
               () => go(sc(l10n.librettoAppBar,
                   LibrettoScreen(authService: authService)))),
           _TileData(Icons.account_tree_outlined, en ? 'Study plan' : 'Piano studi',
               const Color(0xFF2E5EAA),
-              () => go(PianoStudiScreen(authService: authService)),
-              badge: l10n.nuovoBadge),
+              () => go(PianoStudiScreen(authService: authService))),
           _TileData(Icons.fact_check_outlined, en ? 'Results' : 'Esiti',
               AppColors.smeraldo,
               () => go(sc(l10n.bachecaEsitiTitolo,
@@ -58,7 +57,7 @@ class AltroScreen extends StatelessWidget {
         ]),
         const SizedBox(height: 24),
         _SezioneHeader(titolo: l10n.secCampus),
-        const SizedBox(height: 10),
+        const SizedBox(height: 8),
         _TileGrid(tiles: [
           _TileData(Icons.map_outlined, en ? 'Map' : 'Mappa', AppColors.arancio,
               () => go(MappaRealeScreen(api: authService.api))),
@@ -72,11 +71,11 @@ class AltroScreen extends StatelessWidget {
               () => go(sc(l10n.messaggiTitolo,
                   MessaggiScreen(authService: authService)))),
         ]),
-        const SizedBox(height: 20),
+        const SizedBox(height: 24),
 
         // --- SEZIONE: IMPOSTAZIONI ---
         _SezioneHeader(titolo: l10n.secImpostazioni),
-        const SizedBox(height: 10),
+        const SizedBox(height: 8),
         ListenableBuilder(
           listenable: Listenable.merge(
               [authService.preferenzeCorso, SettingsService.instance]),
@@ -145,14 +144,14 @@ class AltroScreen extends StatelessWidget {
                         'ufficiali dell\'ateneo solo per tuo conto, con il tuo accesso.',
                 style: Theme.of(ctx).textTheme.bodyMedium,
               ),
-              const SizedBox(height: 10),
-              Text('Versione 1.2.6',
+              const SizedBox(height: 12),
+              Text('Versione 1.2.7',
                   style: Theme.of(ctx).textTheme.bodySmall),
-              const SizedBox(height: 6),
+              const SizedBox(height: 8),
               TextButton.icon(
                 onPressed: () => apri('https://github.com/emmesaux/UnisaPlus'),
                 icon: const Icon(Icons.code, size: 18),
-                label: const Text('GitHub (open source)'),
+                label: Text(en ? 'Source code on GitHub' : 'Codice sorgente su GitHub'),
                 style: TextButton.styleFrom(padding: EdgeInsets.zero),
               ),
               TextButton.icon(
@@ -276,7 +275,7 @@ class AltroScreen extends StatelessWidget {
                 },
               ),
               RadioListTile<String>(
-                secondary: const Text('🇮🇹', style: TextStyle(fontSize: 20)),
+                secondary: Text('IT', style: AppTheme.codice(size: 13)),
                 title: const Text('Italiano'),
                 value: 'it',
                 groupValue: current == null ? 'system' : current.languageCode,
@@ -286,7 +285,7 @@ class AltroScreen extends StatelessWidget {
                 },
               ),
               RadioListTile<String>(
-                secondary: const Text('🇬🇧', style: TextStyle(fontSize: 20)),
+                secondary: Text('EN', style: AppTheme.codice(size: 13)),
                 title: const Text('English'),
                 value: 'en',
                 groupValue: current == null ? 'system' : current.languageCode,
@@ -312,15 +311,13 @@ class _SezioneHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     return Padding(
-      padding: const EdgeInsets.only(bottom: 6, top: 4),
+      padding: const EdgeInsets.only(bottom: 4),
       child: Text(
-        titolo.toUpperCase(),
-        style: TextStyle(
-          fontSize: 11.5,
-          fontWeight: FontWeight.w800,
-          letterSpacing: 0.8,
-          color: scheme.primary,
-        ),
+        titolo,
+        style: Theme.of(context).textTheme.titleSmall?.copyWith(
+              color: scheme.onSurfaceVariant,
+              fontWeight: FontWeight.w600,
+            ),
       ),
     );
   }
@@ -328,12 +325,11 @@ class _SezioneHeader extends StatelessWidget {
 
 class _TileData {
   const _TileData(this.icon, this.label, this.colore, this.onTap,
-      {this.badge, this.subtitle});
+      {this.subtitle});
   final IconData icon;
   final String label;
   final Color colore;
   final VoidCallback onTap;
-  final String? badge;
   final String? subtitle;
 }
 
@@ -368,83 +364,62 @@ class _Tile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    // Schiarisce i toni scuri su tema dark per mantenere il contrasto >= 4.5:1.
+    final accent = isDark && data.colore.computeLuminance() < 0.25
+        ? Color.lerp(data.colore, Colors.white, 0.36)!
+        : data.colore;
+
     return Material(
       color: scheme.surfaceContainerHigh,
-      borderRadius: BorderRadius.circular(16),
+      borderRadius: BorderRadius.circular(12),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: data.onTap,
         child: Container(
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(16),
+            borderRadius: BorderRadius.circular(12),
             border: Border.all(color: scheme.outlineVariant),
           ),
           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 12),
-          child: Stack(
-            alignment: Alignment.center,
-            clipBehavior: Clip.none,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.center,
             children: [
-              Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.center,
-                children: [
-                  Container(
-                    width: 42,
-                    height: 42,
-                    decoration: BoxDecoration(
-                      color: data.colore.withValues(alpha: 0.14),
-                      shape: BoxShape.circle,
-                    ),
-                    alignment: Alignment.center,
-                    child: Icon(data.icon, color: data.colore, size: 22),
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    data.label,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    textAlign: TextAlign.center,
-                    style: Theme.of(context)
-                        .textTheme
-                        .labelMedium
-                        ?.copyWith(fontWeight: FontWeight.w600),
-                  ),
-                  if (data.subtitle != null) ...[
-                    const SizedBox(height: 2),
-                    Text(
-                      data.subtitle!,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      textAlign: TextAlign.center,
-                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                            color: scheme.onSurfaceVariant,
-                            fontSize: 11,
-                          ),
-                    ),
-                  ],
-                ],
-              ),
-              if (data.badge != null)
-                Positioned(
-                  top: -4,
-                  right: -2,
-                  child: Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                    decoration: BoxDecoration(
-                      color: AppColors.smeraldo,
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: Text(
-                      data.badge!,
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 9,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  ),
+              Container(
+                width: 40,
+                height: 40,
+                decoration: BoxDecoration(
+                  color: accent.withValues(alpha: 0.14),
+                  borderRadius: BorderRadius.circular(8),
                 ),
+                alignment: Alignment.center,
+                child: Icon(data.icon, color: accent, size: 20),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                data.label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                textAlign: TextAlign.center,
+                style: Theme.of(context)
+                    .textTheme
+                    .labelMedium
+                    ?.copyWith(fontWeight: FontWeight.w500),
+              ),
+              if (data.subtitle != null) ...[
+                const SizedBox(height: 4),
+                Text(
+                  data.subtitle!,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  textAlign: TextAlign.center,
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        color: scheme.onSurfaceVariant,
+                        fontSize: 11,
+                      ),
+                ),
+              ],
             ],
           ),
         ),

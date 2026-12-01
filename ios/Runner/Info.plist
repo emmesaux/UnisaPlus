@@ -42,8 +42,6 @@
 			<key>CFBundleURLSchemes</key>
 			<array>
 				<string>it.unisaplus.app</string>
-				<string>unisa-prod</string>
-				<string>myunisalerno</string>
 			</array>
 		</dict>
 	</array>

@@ -114,7 +114,7 @@ class AppLocalizations {
   String get linguaOpzioneEn => 'English';
 
   // --- Schermata Iniziale / SPID CIE Entry ---
-  String get welcomeTo => isEnglish ? 'Welcome to' : 'Bentornato in';
+  String get welcomeTo => isEnglish ? 'UNISA schedule, rooms and exams' : 'Orario, aule ed esami UNISA';
   String get loginSubtitle => isEnglish
       ? 'Log in with SPID or CIE to see your timetable, exams, fees, canteen and attendance.'
       : 'Accedi con SPID o CIE per vedere orario, libretto, esami, tasse, mensa e la tua presenza.';
@@ -137,10 +137,10 @@ class AppLocalizations {
   String get usefulServicesSub => isEnglish
       ? 'Libraries, Esse3, CUS, ADISURC and university contacts'
       : 'Biblioteche, Esse3, CUS, ADISURC e contatti di Ateneo';
-  String get demoMode => isEnglish ? 'Demo mode (App Store review)' : 'Modalità demo (per revisione Store)';
+  String get demoMode => isEnglish ? 'Explore in Demo Mode' : 'Esplora in modalità demo';
   String get demoModeSub => isEnglish
-      ? 'Simulate a full session with sample student data'
-      : 'Simula una sessione completa con dati di test';
+      ? 'Preview all features with sample student data'
+      : 'Esplora tutte le funzioni con dati di esempio';
 
   // --- Tooltips & Pulsanti generici ---
   String get toggleThemeTooltip => isEnglish ? 'Toggle light / dark mode' : 'Cambia tema (chiaro/scuro)';
