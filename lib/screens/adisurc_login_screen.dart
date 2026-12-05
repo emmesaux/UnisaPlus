@@ -8,12 +8,9 @@ import 'package:webview_flutter/webview_flutter.dart';
 import '../services/adisurc_service.dart';
 import '../services/cieid_bridge.dart';
 
-/// Login mensa ADiSURC. La pagina ufficiale è una SPA Vue: il suo HTML è
-/// un template (`v-if=...`) che da solo mostra una pagina bianca. Per
-/// questo si estraggono i link dei provider SPID/CIE dal contenuto e si
-/// mostrano come pulsanti nativi; al tocco, la WebView apre l'SSO reale
-/// del provider (pagina che si renderizza normalmente). A login completato
-/// si legge la sessione dal sessionStorage, come fa l'app campus.
+/// Login mensa ADiSURC: la WebView apre il sito ufficiale, dove si sceglie
+/// SPID o CIE sulla pagina classica. A login completato si legge la
+/// sessione dal sessionStorage e si chiude la pagina web.
 class AdisurcLoginScreen extends StatefulWidget {
   const AdisurcLoginScreen({super.key, required this.service, required this.onLoggedIn});
 
@@ -24,20 +21,13 @@ class AdisurcLoginScreen extends StatefulWidget {
   State<AdisurcLoginScreen> createState() => _AdisurcLoginScreenState();
 }
 
-class _ProviderSpid {
-  final String nome;
-  final String url;
-  _ProviderSpid(this.nome, this.url);
-}
-
 class _AdisurcLoginScreenState extends State<AdisurcLoginScreen> {
-  static const _homeUrl =
-      'https://adisurc-ol.dirittoallostudio.it/apps/V3.1/sol/public/index.php/load-page?p_code=Homepage&p_folder=homepage';
+  static const _sitoUrl =
+      'https://adisurc-ol.dirittoallostudio.it/apps/V3.1/sol/public/index.php';
 
   WebViewController? _controller;
-  List<_ProviderSpid> _providers = [];
   bool _loading = true;
-  bool _mostraWebView = false;
+  bool _mostraWebView = true;
   bool _completing = false;
   bool _checkingSession = false;
   String? _error;
@@ -46,7 +36,7 @@ class _AdisurcLoginScreenState extends State<AdisurcLoginScreen> {
   @override
   void initState() {
     super.initState();
-    _caricaProviders();
+    _apriSito();
     // iOS: l'app CieID ci riapre con l'URL di prosecuzione del login CIE.
     _appLinksSub = AppLinks().stringLinkStream.listen((grezzo) {
       final ritorno = CieIdBridge.urlDiRitorno(grezzo);
@@ -60,77 +50,12 @@ class _AdisurcLoginScreenState extends State<AdisurcLoginScreen> {
     super.dispose();
   }
 
-  Future<void> _caricaProviders() async {
-    try {
-      final resp = await http.get(Uri.parse(_homeUrl)).timeout(const Duration(seconds: 12));
-      final json = jsonDecode(resp.body);
-      final content = (json is Map && json['data'] is Map) ? (json['data'] as Map)['content']?.toString() : null;
-      if (content == null || content.isEmpty) throw Exception('contenuto assente');
-      final providers = _estraiProviders(content);
-      if (!mounted) return;
-      setState(() {
-        _providers = providers;
-        _loading = false;
-        if (providers.isEmpty) {
-          _error = 'Nessun provider di accesso trovato. Riprova piu tardi.';
-        }
-      });
-    } catch (_) {
-      if (mounted) {
-        setState(() {
-          _loading = false;
-          _error = 'Impossibile caricare l’accesso ADiSURC. Riprova.';
-        });
-      }
-    }
-  }
-
-  /// Estrae i link SSO (cerbero) dei provider SPID/CIE dal contenuto HTML.
-  List<_ProviderSpid> _estraiProviders(String html) {
-    final out = <_ProviderSpid>[];
-    final visti = <String>{};
-    final re = RegExp(r'href="(https://cerbero\.dirittoallostudio\.it[^"]*?(?:initsso|sso)[^"]*)"', caseSensitive: false);
-    for (final m in re.allMatches(html)) {
-      final url = m.group(1)!.replaceAll('&amp;', '&');
-      if (!visti.add(url)) continue;
-      final idp = RegExp(r'IDP=([^"&]+)', caseSensitive: false).firstMatch(url)?.group(1) ?? '';
-      out.add(_ProviderSpid(_nomeProvider(idp, url), url));
-    }
-    return out;
-  }
-
-  String _nomeProvider(String idp, String url) {
-    final decoded = Uri.decodeComponent(idp);
-    final i = decoded.toLowerCase();
-    if (i.contains('cie') || url.toLowerCase().contains('/cie/')) {
-      return 'CIE — Carta d’Identità Elettronica';
-    }
-    const nomi = {
-      'aruba': 'Aruba ID',
-      'poste': 'Poste ID',
-      'infocert': 'InfoCert ID',
-      'sielte': 'Sielte ID',
-      'tim': 'TIM id',
-      'namirial': 'Namirial ID',
-      'spiditalia': 'SpidItalia',
-      'lepida': 'Lepida ID',
-      'teamsystem': 'TeamSystem ID',
-      'intesa': 'Intesa ID',
-      'ehealth': 'etnaHitech',
-      'etnahitech': 'etnaHitech',
-      'infocamere': 'InfoCamere ID',
-    };
-    for (final e in nomi.entries) {
-      if (i.contains(e.key)) return e.value;
-    }
-    final cleaned = decoded
-        .replaceAll(RegExp(r'^https?://'), '')
-        .replaceAll(RegExp(r'/.*$'), '')
-        .trim();
-    return cleaned.isEmpty ? 'Accedi con SPID' : cleaned;
-  }
-
-  void _apriProvider(_ProviderSpid p) {
+  /// Apre il sito ufficiale ADiSURC nella WebView: la scelta tra SPID
+  /// (con l'elenco dei gestori) e CIE avviene sulla pagina classica del
+  /// sito, come nell'accesso principale dell'app.
+  void _apriSito() {
+    _completing = false;
+    _checkingSession = false;
     _controller = WebViewController()
       ..setJavaScriptMode(JavaScriptMode.unrestricted)
       ..setNavigationDelegate(
@@ -142,11 +67,24 @@ class _AdisurcLoginScreenState extends State<AdisurcLoginScreen> {
             if (mounted) setState(() => _loading = false);
             await _readWebSession();
           },
+          onWebResourceError: (err) {
+            // Solo errori della pagina principale (non di immagini/script).
+            if (err.isForMainFrame != true || !mounted) return;
+            setState(() {
+              _loading = false;
+              _mostraWebView = false;
+              _error = 'Sito ADiSURC non raggiungibile. Controlla la connessione e riprova.';
+            });
+          },
           onNavigationRequest: _onNavigationRequest,
         ),
       )
-      ..loadRequest(Uri.parse(p.url));
-    setState(() => _mostraWebView = true);
+      ..loadRequest(Uri.parse(_sitoUrl));
+    setState(() {
+      _error = null;
+      _loading = true;
+      _mostraWebView = true;
+    });
   }
 
   /// - URL dell'IdP CIE da consegnare all'app CieID: va passato con il
@@ -242,7 +180,15 @@ class _AdisurcLoginScreenState extends State<AdisurcLoginScreen> {
         return;
       }
       _completing = true;
-      if (mounted) setState(() => _loading = true);
+      // Sessione trovata: si chiude la pagina web e si mostra l'avanzamento,
+      // altrimenti sembra di restare bloccati sul sito ADiSURC.
+      if (mounted) {
+        setState(() {
+          _loading = true;
+          _mostraWebView = false;
+          _error = null;
+        });
+      }
       final session = await widget.service.completaLoginWeb(
         accessToken: accessToken,
         flag0: flag0,
@@ -250,13 +196,15 @@ class _AdisurcLoginScreenState extends State<AdisurcLoginScreen> {
         sidSRM: tokens['sidSRM'],
       );
       if (mounted) widget.onLoggedIn(session);
-    } catch (_) {
+    } catch (e) {
+      debugPrint('[ADISURC] completamento login fallito: $e');
       _completing = false;
       _checkingSession = false;
       if (mounted) {
         setState(() {
           _loading = false;
-          _error = 'Login ADiSURC non riuscito. Riprova.';
+          _mostraWebView = false;
+          _error = 'Accesso ADiSURC non completato. Riprova.';
         });
       }
     }
@@ -402,95 +350,67 @@ class _AdisurcLoginScreenState extends State<AdisurcLoginScreen> {
       appBar: AppBar(title: const Text('Login mensa ADiSURC')),
       body: Stack(
         children: [
-          if (_mostraWebView && _controller != null)
+          if (_completing)
+            _completamento(context)
+          else if (_mostraWebView && _controller != null)
             WebViewWidget(controller: _controller!)
           else
-            _pickerProviders(context),
+            _pannelloErrore(context),
           if (_loading)
             LinearProgressIndicator(color: scheme.secondary, backgroundColor: scheme.surfaceContainerHighest),
-          if (_error != null && !_mostraWebView)
-            Align(
-              alignment: Alignment.bottomCenter,
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Text(_error!, style: TextStyle(color: scheme.error), textAlign: TextAlign.center),
-              ),
-            ),
         ],
       ),
     );
   }
 
-  Widget _pickerProviders(BuildContext context) {
-    if (_loading && _providers.isEmpty) {
-      return const SizedBox.shrink();
-    }
+  Widget _completamento(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(32),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const CircularProgressIndicator(),
+            const SizedBox(height: 20),
+            Text('Accesso riuscito', style: textTheme.titleMedium),
+            const SizedBox(height: 6),
+            Text(
+              'Sto attivando il QR mensa e leggendo il saldo…',
+              style: textTheme.bodyMedium,
+              textAlign: TextAlign.center,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _pannelloErrore(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final textTheme = Theme.of(context).textTheme;
-    return ListView(
-      padding: const EdgeInsets.all(20),
-      children: [
-        Text('Accedi al servizio mensa', style: textTheme.titleMedium),
-        const SizedBox(height: 8),
-        Text(
-          'Scegli il tuo gestore di identità SPID o la CIE. L’accesso avviene sul sito ufficiale ADiSURC.',
-          style: textTheme.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
-        ),
-        const SizedBox(height: 20),
-        for (final p in _providers)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 8),
-            child: Material(
-              color: scheme.surfaceContainerHigh,
-              borderRadius: BorderRadius.circular(8),
-              clipBehavior: Clip.antiAlias,
-              child: InkWell(
-                onTap: () => _apriProvider(p),
-                child: Container(
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(8),
-                    border: Border.all(color: scheme.outlineVariant),
-                  ),
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 16,
-                    vertical: 16,
-                  ),
-                  child: Row(
-                    children: [
-                      SizedBox(
-                        width: 24,
-                        child: Icon(
-                          p.nome.startsWith('CIE')
-                              ? Icons.credit_card_outlined
-                              : Icons.badge_outlined,
-                          size: 18,
-                          color: p.nome.startsWith('CIE')
-                              ? scheme.primary
-                              : scheme.onSurfaceVariant,
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Text(
-                          p.nome,
-                          style: textTheme.bodyLarge?.copyWith(
-                            color: scheme.onSurface,
-                            fontWeight: FontWeight.w500,
-                          ),
-                        ),
-                      ),
-                      Icon(
-                        Icons.chevron_right,
-                        size: 18,
-                        color: scheme.onSurfaceVariant,
-                      ),
-                    ],
-                  ),
-                ),
-              ),
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(32),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.error_outline, size: 40, color: scheme.error),
+            const SizedBox(height: 16),
+            Text(
+              _error ?? 'Accesso ADiSURC non completato. Riprova.',
+              style: textTheme.bodyLarge,
+              textAlign: TextAlign.center,
             ),
-          ),
-      ],
+            const SizedBox(height: 20),
+            FilledButton.icon(
+              onPressed: _apriSito,
+              icon: const Icon(Icons.refresh),
+              label: const Text('Riprova'),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

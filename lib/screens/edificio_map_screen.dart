@@ -2,24 +2,28 @@ import 'package:flutter/material.dart';
 import '../widgets/app_arrow.dart';
 import '../models/aula.dart';
 import '../models/campus_map_data.dart';
+import '../models/punto_interesse.dart';
 import '../services/api_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/dettaglio_aula_sheet.dart';
+import '../widgets/planimetria_vettoriale.dart';
 
-/// Schermo con la planimetria dell'edificio e le aule interattive e cliccabili.
-/// Riprende fedelmente l'esperienza di EasyMap con le mappe di piano e la
-/// disponibilità delle aule in tempo reale.
+/// Planimetria dell'edificio piano per piano, con le aule cliccabili colorate
+/// in base alla disponibilità in tempo reale. La pianta è vettoriale (ricalcata
+/// dalle planimetrie EasyRoom); se un piano non è stato ricalcato si mostra
+/// l'immagine originale con i riquadri delle aule.
 class EdificioMapScreen extends StatefulWidget {
   const EdificioMapScreen({
     super.key,
     required this.building,
     this.api,
-    this.initialFloorIndex = 0,
+    this.initialFloorIndex,
   });
 
   final CampusBuildingData building;
   final ApiService? api;
-  final int initialFloorIndex;
+  /// Piano da mostrare all'apertura; se null il Piano Terra (o il primo).
+  final int? initialFloorIndex;
 
   @override
   State<EdificioMapScreen> createState() => _EdificioMapScreenState();
@@ -30,7 +34,14 @@ class _EdificioMapScreenState extends State<EdificioMapScreen> {
   final TransformationController _transCtrl = TransformationController();
   final TextEditingController _searchCtrl = TextEditingController();
 
+  PianoVettoriale? _piano;
+  String _pianoDi = '';
+  bool _caricandoPiano = false;
+  String? _aulaSelezionata;
+  Size? _vistaAdattataA;
+
   Map<String, AulaConOrario> _liveAule = {};
+  List<PuntoInteresse> _associazioni = const [];
   bool _isLoadingLive = false;
   String _filtroAula = '';
 
@@ -41,11 +52,162 @@ class _EdificioMapScreenState extends State<EdificioMapScreen> {
   @override
   void initState() {
     super.initState();
-    _selectedFloorIndex = widget.initialFloorIndex.clamp(
-      0,
-      widget.building.floors.isEmpty ? 0 : widget.building.floors.length - 1,
-    );
+    final floors = widget.building.floors;
+    final terra = floors.indexWhere((f) => f.floorLabel.startsWith('Piano Terra'));
+    _selectedFloorIndex = (widget.initialFloorIndex ?? (terra >= 0 ? terra : 0))
+        .clamp(0, floors.isEmpty ? 0 : floors.length - 1);
     _caricaAuleLive();
+    _caricaPiano();
+    _caricaAssociazioni();
+  }
+
+  Future<void> _caricaAssociazioni() async {
+    final tutti = await PuntiInteresseRepository.instance.getAll();
+    if (!mounted) return;
+    setState(() {
+      _associazioni = tutti
+          .where((p) =>
+              p.tipo == TipoPunto.associazione &&
+              p.edificio == widget.building.name)
+          .toList();
+    });
+  }
+
+  void _mostraAssociazioni(List<PuntoInteresse> lista, CampusFloorData floor) {
+    final scheme = Theme.of(context).colorScheme;
+    showModalBottomSheet(
+      context: context,
+      showDragHandle: true,
+      isScrollControlled: true,
+      constraints: BoxConstraints(
+        maxHeight: MediaQuery.sizeOf(context).height * 0.7,
+      ),
+      builder: (ctx) => SafeArea(
+        child: ListView(
+          shrinkWrap: true,
+          padding: const EdgeInsets.fromLTRB(8, 0, 8, 16),
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+              child: Text(
+                'Associazioni · ${floor.floorLabel}',
+                style: Theme.of(ctx).textTheme.titleMedium,
+              ),
+            ),
+            for (final a in lista)
+              ListTile(
+                leading: a.avatar(40),
+                title: Text(a.nome),
+                subtitle: Text(
+                  '${a.dove} · stanza ${a.stanza}\n'
+                  '${a.stanzaPoligono.isEmpty ? 'Stanza non individuata sulla pianta' : a.stanzaCertezza == 'alta' ? 'Sulla pianta: posizione stimata dalla numerazione delle stanze' : 'Sulla pianta: posizione stimata, da verificare'}',
+                ),
+                isThreeLine: true,
+              ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
+              child: Text(
+                'Le stanze delle associazioni non sono nei dati EasyRoom: '
+                'sono collocate in base al codice stanza (es. PTE017) tra le '
+                'aule vicine. In caso di dubbio vale il codice sulla porta.',
+                style: Theme.of(ctx)
+                    .textTheme
+                    .bodySmall
+                    ?.copyWith(color: scheme.onSurfaceVariant),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _associazioniDelPiano(ColorScheme scheme, CampusFloorData floor) {
+    final qui = _associazioni.where((a) => a.mapId == floor.mapId).toList();
+    if (qui.isEmpty) return const SizedBox.shrink();
+    final testo = qui.length == 1
+        ? qui.first.nome
+        : '${qui.length} associazioni su questo piano';
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+      child: Material(
+        color: TipoPunto.associazione.colore.withValues(alpha: 0.16),
+        borderRadius: BorderRadius.circular(12),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(12),
+          onTap: () => _mostraAssociazioni(qui, floor),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            child: Row(
+              children: [
+                Icon(TipoPunto.associazione.icon,
+                    size: 20, color: TipoPunto.associazione.colore),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(testo,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontWeight: FontWeight.w600)),
+                ),
+                Icon(Icons.chevron_right, color: scheme.onSurfaceVariant),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  CampusFloorData? get _pianoCorrente {
+    final floors = widget.building.floors;
+    return _selectedFloorIndex < floors.length ? floors[_selectedFloorIndex] : null;
+  }
+
+  Future<void> _caricaPiano() async {
+    final floor = _pianoCorrente;
+    final mapId = floor?.mapId ?? '';
+    setState(() {
+      _pianoDi = mapId;
+      _piano = null;
+      _caricandoPiano = mapId.isNotEmpty;
+      _vistaAdattataA = null;
+    });
+    final piano = await PlanimetrieRepository.instance.piano(mapId);
+    if (!mounted || _pianoDi != mapId) return;
+    setState(() {
+      _piano = piano;
+      _caricandoPiano = false;
+    });
+  }
+
+  /// Adatta il disegno allo spazio disponibile, centrato. In basso resta
+  /// libera la barra con l'elenco delle aule.
+  void _adattaVista(Size vista) {
+    final piano = _piano;
+    if (piano == null || vista.isEmpty) return;
+    const margine = 16.0;
+    const barraAule = 84.0;
+    const legenda = 48.0;
+    final area = Rect.fromLTRB(
+      margine,
+      legenda,
+      vista.width - margine,
+      vista.height - barraAule,
+    );
+    final c = piano.contenuto.isEmpty
+        ? Rect.fromLTWH(0, 0, piano.larghezza, piano.altezza)
+        : piano.contenuto;
+    final scala = (area.width / c.width < area.height / c.height
+            ? area.width / c.width
+            : area.height / c.height)
+        .clamp(0.05, 4.0)
+        .toDouble();
+    final dx = area.center.dx - c.center.dx * scala;
+    final dy = area.center.dy - c.center.dy * scala;
+    _transCtrl.value = Matrix4.identity()
+      ..translateByDouble(dx, dy, 0, 1)
+      ..scaleByDouble(scala, scala, 1, 1);
+    _vistaAdattataA = vista;
   }
 
   @override
@@ -112,20 +274,14 @@ class _EdificioMapScreenState extends State<EdificioMapScreen> {
   }
 
   void _resetZoom() {
-    _transCtrl.value = Matrix4.identity();
+    final vista = _vistaAdattataA;
+    if (_piano != null && vista != null) {
+      _adattaVista(vista);
+    } else {
+      _transCtrl.value = Matrix4.identity();
+    }
   }
 
-  void _zoomIn() {
-    final current = _transCtrl.value.getMaxScaleOnAxis();
-    final newScale = (current * 1.3).clamp(0.5, 4.0);
-    _transCtrl.value = Matrix4.diagonal3Values(newScale, newScale, 1.0);
-  }
-
-  void _zoomOut() {
-    final current = _transCtrl.value.getMaxScaleOnAxis();
-    final newScale = (current / 1.3).clamp(0.5, 4.0);
-    _transCtrl.value = Matrix4.diagonal3Values(newScale, newScale, 1.0);
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -183,37 +339,9 @@ class _EdificioMapScreenState extends State<EdificioMapScreen> {
       ),
       body: Column(
         children: [
-          // Selettore Piani (se più di 1 piano)
-          if (floors.length > 1)
-            Container(
-              height: 48,
-              color: scheme.surface,
-              child: ListView.separated(
-                scrollDirection: Axis.horizontal,
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-                itemCount: floors.length,
-                separatorBuilder: (_, _) => const SizedBox(width: 8),
-                itemBuilder: (context, idx) {
-                  final floor = floors[idx];
-                  final isSelected = idx == _selectedFloorIndex;
-                  return ChoiceChip(
-                    label: Text(
-                      '${floor.floorLabel} (${floor.rooms.length})',
-                      style: const TextStyle(fontSize: 12),
-                    ),
-                    selected: isSelected,
-                    onSelected: (val) {
-                      if (val) {
-                        setState(() {
-                          _selectedFloorIndex = idx;
-                          _resetZoom();
-                        });
-                      }
-                    },
-                  );
-                },
-              ),
-            ),
+          // Selettore piano: − scende, + sale, al centro il piano corrente.
+          if (floors.length > 1) _selettorePiano(scheme, floors),
+          if (currentFloor != null) _associazioniDelPiano(scheme, currentFloor),
 
           // Area Planimetria Interattiva
           Expanded(
@@ -221,101 +349,16 @@ class _EdificioMapScreenState extends State<EdificioMapScreen> {
                 ? _buildNessunaMappa(scheme, roomsFiltered)
                 : Stack(
                     children: [
-                      // Canvas con la mappa e i pin cliccabili
-                      InteractiveViewer(
-                        transformationController: _transCtrl,
-                        minScale: 0.2,
-                        maxScale: 4.5,
-                        boundaryMargin: const EdgeInsets.all(300),
-                        child: Center(
-                          child: SizedBox(
-                            width: _mapWidth,
-                            height: _mapHeight,
-                            child: Stack(
-                              children: [
-                                // Immagine reale della planimetria EasyRoom
-                                Positioned.fill(
-                                  child: Image.network(
-                                    currentFloor.fullImageUrl,
-                                    fit: BoxFit.fill,
-                                    loadingBuilder: (ctx, child, progress) {
-                                      if (progress == null) return child;
-                                      return Container(
-                                        color: scheme.surfaceContainerHighest,
-                                        child: Center(
-                                          child: Column(
-                                            mainAxisSize: MainAxisSize.min,
-                                            children: [
-                                              const CircularProgressIndicator(),
-                                              const SizedBox(height: 12),
-                                              Text(
-                                                'Caricamento planimetria EasyRoom...',
-                                                style: Theme.of(context)
-                                                    .textTheme
-                                                    .bodySmall,
-                                              ),
-                                            ],
-                                          ),
-                                        ),
-                                      );
-                                    },
-                                    errorBuilder: (ctx, err, stack) {
-                                      return Container(
-                                        color: scheme.surfaceContainerHighest,
-                                        child: Center(
-                                          child: Column(
-                                            mainAxisSize: MainAxisSize.min,
-                                            children: [
-                                              Icon(
-                                                Icons.map_outlined,
-                                                size: 64,
-                                                color: scheme.onSurfaceVariant,
-                                              ),
-                                              const SizedBox(height: 12),
-                                              Text(
-                                                'Planimetria temporaneamente non disponibile dal server.',
-                                                style: Theme.of(context)
-                                                    .textTheme
-                                                    .bodyMedium,
-                                              ),
-                                            ],
-                                          ),
-                                        ),
-                                      );
-                                    },
-                                  ),
-                                ),
+                      // Pianta vettoriale (o immagine originale) con le aule cliccabili
+                      Positioned.fill(child: _buildPianta(scheme, currentFloor)),
 
-                                // Pin cliccabili di ciascuna aula
-                                for (final pin in currentFloor.rooms)
-                                  if (pin.hasCoordinates)
-                                    _buildRoomPin(pin, scheme),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ),
-
-                      // Controlli Zoom galleggianti
+                      // Solo "ricentra": lo zoom si fa con le dita, e altri
+                      // tasti + / − si confonderebbero con quelli del piano.
                       Positioned(
                         right: 16,
                         bottom: 96,
                         child: Column(
                           children: [
-                            FloatingActionButton.small(
-                              heroTag: 'zoom_in_edificio',
-                              onPressed: _zoomIn,
-                              tooltip: 'Ingrandisci',
-                              child: const Icon(Icons.add),
-                            ),
-                            const SizedBox(height: 8),
-                            FloatingActionButton.small(
-                              heroTag: 'zoom_out_edificio',
-                              onPressed: _zoomOut,
-                              tooltip: 'Rimpicciolisci',
-                              child: const Icon(Icons.remove),
-                            ),
-                            const SizedBox(height: 8),
                             FloatingActionButton.small(
                               heroTag: 'zoom_reset_edificio',
                               onPressed: _resetZoom,
@@ -373,6 +416,222 @@ class _EdificioMapScreenState extends State<EdificioMapScreen> {
                   ),
           ),
         ],
+      ),
+    );
+  }
+
+  void _vaiAlPiano(int idx) {
+    final floors = widget.building.floors;
+    if (idx < 0 || idx >= floors.length || idx == _selectedFloorIndex) return;
+    setState(() {
+      _selectedFloorIndex = idx;
+      _aulaSelezionata = null;
+    });
+    _caricaPiano();
+  }
+
+  Widget _selettorePiano(ColorScheme scheme, List<CampusFloorData> floors) {
+    final idx = _selectedFloorIndex;
+    final floor = floors[idx];
+    final textTheme = Theme.of(context).textTheme;
+    final n = floor.rooms.length;
+    Widget tasto(IconData icona, String tooltip, int verso) {
+      final attivo = idx + verso >= 0 && idx + verso < floors.length;
+      return IconButton.filledTonal(
+        onPressed: attivo ? () => _vaiAlPiano(idx + verso) : null,
+        tooltip: tooltip,
+        iconSize: 22,
+        style: IconButton.styleFrom(
+          minimumSize: const Size(48, 48),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        ),
+        icon: Icon(icona),
+      );
+    }
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+      child: Container(
+        padding: const EdgeInsets.all(6),
+        decoration: BoxDecoration(
+          color: scheme.surfaceContainerHigh,
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(color: scheme.outlineVariant),
+        ),
+        child: Row(
+          children: [
+            tasto(Icons.remove, 'Piano sotto', -1),
+            Expanded(
+              child: InkWell(
+                borderRadius: BorderRadius.circular(12),
+                onTap: () => _sceltaPiano(floors),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 8),
+                  child: AnimatedSwitcher(
+                    duration: const Duration(milliseconds: 200),
+                    transitionBuilder: (child, anim) => FadeTransition(
+                      opacity: anim,
+                      child: SlideTransition(
+                        position: Tween(
+                          begin: const Offset(0, 0.25),
+                          end: Offset.zero,
+                        ).animate(anim),
+                        child: child,
+                      ),
+                    ),
+                    child: Column(
+                      key: ValueKey(idx),
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          floor.floorLabel,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          textAlign: TextAlign.center,
+                          style: textTheme.titleMedium?.copyWith(
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          '${n == 1 ? '1 aula' : '$n aule'} · ${idx + 1} di ${floors.length}',
+                          style: textTheme.bodySmall?.copyWith(
+                            color: scheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            tasto(Icons.add, 'Piano sopra', 1),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _sceltaPiano(List<CampusFloorData> floors) async {
+    final scelto = await showModalBottomSheet<int>(
+      context: context,
+      showDragHandle: true,
+      builder: (ctx) => SafeArea(
+        child: ListView(
+          shrinkWrap: true,
+          children: [
+            // Dall'alto verso il basso, come in un ascensore.
+            for (var i = floors.length - 1; i >= 0; i--)
+              ListTile(
+                selected: i == _selectedFloorIndex,
+                leading: Icon(
+                  floors[i].hasMapImage ? Icons.layers_outlined : Icons.list_alt,
+                ),
+                title: Text(floors[i].floorLabel),
+                trailing: Text(
+                  floors[i].rooms.length == 1
+                      ? '1 aula'
+                      : '${floors[i].rooms.length} aule',
+                ),
+                onTap: () => Navigator.pop(ctx, i),
+              ),
+          ],
+        ),
+      ),
+    );
+    if (scelto != null) _vaiAlPiano(scelto);
+  }
+
+  Widget _buildPianta(ColorScheme scheme, CampusFloorData floor) {
+    if (_caricandoPiano) {
+      return const Center(child: CircularProgressIndicator());
+    }
+    final piano = _piano;
+    if (piano == null) return _buildPiantaImmagine(scheme, floor);
+
+    final now = DateTime.now();
+    final aule = [
+      for (final pin in floor.rooms)
+        if (pin.hasCoordinates)
+          AulaSuPianta(
+            pin: pin,
+            libera: _trovaAula(pin).liberaOra(now),
+            contorno: PlanimetrieRepository.instance.stanza(pin.id),
+          ),
+    ];
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final vista = constraints.biggest;
+        if (_vistaAdattataA != vista) {
+          // Prima apertura del piano o rotazione: pianta intera e centrata.
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (mounted && _vistaAdattataA != vista) {
+              setState(() => _adattaVista(vista));
+            }
+          });
+        }
+        return InteractiveViewer(
+          transformationController: _transCtrl,
+          constrained: false,
+          minScale: 0.05,
+          maxScale: 4,
+          boundaryMargin: const EdgeInsets.all(400),
+          child: PlanimetriaVettoriale(
+            piano: piano,
+            aule: aule,
+            selezionata: _aulaSelezionata,
+            stanzeEvidenziate: [
+              for (final a in _associazioni)
+                if (a.mapId == floor.mapId && a.stanzaPoligono.isNotEmpty)
+                  StanzaEvidenziata(
+                    contorno: StanzaEvidenziata.daPunti(a.stanzaPoligono),
+                    etichetta: a.nomeBreve,
+                    colore: TipoPunto.associazione.colore,
+                    onTap: () => _mostraAssociazioni([a], floor),
+                  ),
+            ],
+            onTapAula: (pin) {
+              setState(() => _aulaSelezionata = pin.id);
+              _apriDettaglioAula(pin);
+            },
+          ),
+        );
+      },
+    );
+  }
+
+  /// Ripiego per i piani non ricalcati: immagine EasyRoom e riquadri.
+  Widget _buildPiantaImmagine(ColorScheme scheme, CampusFloorData floor) {
+    return InteractiveViewer(
+      transformationController: _transCtrl,
+      minScale: 0.2,
+      maxScale: 4.5,
+      boundaryMargin: const EdgeInsets.all(300),
+      child: Center(
+        child: SizedBox(
+          width: _mapWidth,
+          height: _mapHeight,
+          child: Stack(
+            children: [
+              Positioned.fill(
+                child: Image.network(
+                  floor.fullImageUrl,
+                  fit: BoxFit.fill,
+                  errorBuilder: (ctx, err, stack) => Container(
+                    color: scheme.surfaceContainerHighest,
+                    alignment: Alignment.center,
+                    child: Text(
+                      'Planimetria temporaneamente non disponibile.',
+                      style: Theme.of(context).textTheme.bodyMedium,
+                    ),
+                  ),
+                ),
+              ),
+              for (final pin in floor.rooms)
+                if (pin.hasCoordinates) _buildRoomPin(pin, scheme),
+            ],
+          ),
+        ),
       ),
     );
   }

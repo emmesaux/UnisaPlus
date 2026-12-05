@@ -145,7 +145,7 @@ class AltroScreen extends StatelessWidget {
                 style: Theme.of(ctx).textTheme.bodyMedium,
               ),
               const SizedBox(height: 12),
-              Text('Versione 1.2.7',
+              Text('Versione 1.2.9',
                   style: Theme.of(ctx).textTheme.bodySmall),
               const SizedBox(height: 8),
               TextButton.icon(

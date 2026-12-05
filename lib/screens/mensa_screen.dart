@@ -91,14 +91,31 @@ class _MensaScreenState extends State<MensaScreen> {
         builder: (_) => AdisurcLoginScreen(
           service: _adisurc,
           onLoggedIn: (_) {
-            if (mounted) {
-              Navigator.of(context).pop();
-              _ricaricaTutto();
-            }
+            if (mounted) Navigator.of(context).pop();
           },
         ),
       ),
     );
+    // Si ricarica sempre al ritorno: anche se l'utente torna indietro mentre
+    // il login si sta completando, la sessione salvata va mostrata.
+    if (mounted) await _ricaricaTutto();
+  }
+
+  /// La sessione ADiSURC da cui si legge il saldo dura circa un'ora: dopo,
+  /// si mostra l'ultimo valore letto dicendo quando e come aggiornarlo.
+  String _etichettaSaldoMemorizzato(DateTime? quando) {
+    if (quando == null) {
+      return 'Ultimo saldo letto · riaccedi ad ADiSURC per aggiornarlo';
+    }
+    final l = quando.toLocal();
+    String due(int n) => n.toString().padLeft(2, '0');
+    final ora = '${due(l.hour)}:${due(l.minute)}';
+    final oggi = DateTime.now();
+    final stessoGiorno = l.year == oggi.year &&
+        l.month == oggi.month &&
+        l.day == oggi.day;
+    final data = stessoGiorno ? 'oggi' : 'il ${due(l.day)}/${due(l.month)}';
+    return 'Aggiornato $data alle $ora · riaccedi ad ADiSURC per aggiornarlo';
   }
 
   Future<void> _apriUrl(String url) async {
@@ -274,7 +291,7 @@ class _MensaScreenState extends State<MensaScreen> {
 
             final targetWeekday =
                 _selectedWeekday ??
-                (oggiWeekday >= 1 && oggiWeekday <= 5
+                (giorni.any((g) => g.weekday == oggiWeekday)
                     ? oggiWeekday
                     : giorni.first.weekday);
             final selezionato = giorni.firstWhere(
@@ -387,6 +404,7 @@ class _MensaScreenState extends State<MensaScreen> {
                                 style: FilledButton.styleFrom(
                                   backgroundColor: AppColors.zolfo,
                                   foregroundColor: AppColors.inchiostro,
+                                  minimumSize: const Size.fromHeight(48),
                                 ),
                                 onPressed: () =>
                                     _apriUrl(selezionato.pranzoPdfUrl!),
@@ -394,7 +412,14 @@ class _MensaScreenState extends State<MensaScreen> {
                                   Icons.wb_sunny_outlined,
                                   size: 18,
                                 ),
-                                label: const Text('Menù Pranzo'),
+                                // Etichetta corta su una riga: su schermi
+                                // stretti (es. 384 dp) "Menù Pranzo" andava
+                                // a capo e il pulsante diventava più alto.
+                                label: const Text(
+                                  'Pranzo',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
                               ),
                             ),
                           if (selezionato.pranzoPdfUrl != null &&
@@ -405,6 +430,7 @@ class _MensaScreenState extends State<MensaScreen> {
                               child: OutlinedButton.icon(
                                 style: OutlinedButton.styleFrom(
                                   foregroundColor: AppColors.pietra,
+                                  minimumSize: const Size.fromHeight(48),
                                   side: const BorderSide(
                                     color: AppColors.nebbia,
                                   ),
@@ -415,7 +441,11 @@ class _MensaScreenState extends State<MensaScreen> {
                                   Icons.nights_stay_outlined,
                                   size: 18,
                                 ),
-                                label: const Text('Menù Cena'),
+                                label: const Text(
+                                  'Cena',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
                               ),
                             ),
                         ],
@@ -703,7 +733,9 @@ class _MensaScreenState extends State<MensaScreen> {
                                 if (snapshot.data?.fromCache == true) ...[
                                   const SizedBox(height: 2),
                                   Text(
-                                    'Ultimo saldo memorizzato',
+                                    _etichettaSaldoMemorizzato(
+                                      snapshot.data!.updatedAt,
+                                    ),
                                     style: TextStyle(
                                       color: scheme.onSurfaceVariant,
                                       fontSize: 11,

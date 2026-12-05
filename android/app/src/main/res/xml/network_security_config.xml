@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  auth.unisa.it (il nuovo accesso dell'ateneo, a cui rimanda l'IdP CINECA)
+  invia solo il proprio certificato, senza l'intermedio "GEANT TLS ECC 1".
+  Chrome desktop lo recupera da solo, la WebView di Android no e rifiuta la
+  connessione (pagina di login bianca).
+
+  Qui si aggiunge quell'intermedio pubblico (HARICA/GEANT, scaricato da
+  http://crt.harica.gr/HARICA-GEANT-TLS-E1.cer e verificato contro la
+  radice "HARICA TLS ECC Root CA 2021" già presente in Android), solo per
+  i domini unisa.it. La verifica dei certificati resta completa: si fornisce
+  solo il pezzo di catena che il server non manda.
+  SHA-256: 6C:DF:0B:A1:71:1E:85:6D:22:8B:A0:0C:A0:4C:5C:1C:3D:79:94:4C:03:7B:71:3B:15:5A:4E:E4:B4:7E:C5:3C
+-->
+<network-security-config>
+    <domain-config>
+        <domain includeSubdomains="true">unisa.it</domain>
+        <trust-anchors>
+            <certificates src="system" />
+            <certificates src="@raw/geant_tls_ecc_1" />
+        </trust-anchors>
+    </domain-config>
+</network-security-config>

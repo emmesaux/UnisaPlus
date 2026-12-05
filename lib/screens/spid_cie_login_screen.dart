@@ -44,6 +44,7 @@ class _SpidCieLoginScreenState extends State<SpidCieLoginScreen> {
   String? _error;
   String? _avviso;
   bool _proponiStoreCieId = false;
+  Timer? _bloccoTimer;
 
   @override
   void initState() {
@@ -55,7 +56,7 @@ class _SpidCieLoginScreenState extends State<SpidCieLoginScreen> {
   /// Due tipi di link in ingresso mentre questo schermo è aperto:
   /// - iOS: CieID ci riapre con `it.unisaplus.app://https//...` → si ricarica
   ///   l'URL di prosecuzione nella WebView;
-  /// - rientro CINECA arrivato dal sistema (es. dopo "Apri nel browser").
+  /// - rientro CINECA arrivato dal sistema invece che dalla WebView.
   void _ascoltaAppLinks() {
     _appLinksSub = AppLinks().stringLinkStream.listen((grezzo) {
       final ritornoCieId = CieIdBridge.urlDiRitorno(grezzo);
@@ -72,10 +73,12 @@ class _SpidCieLoginScreenState extends State<SpidCieLoginScreen> {
   @override
   void dispose() {
     _appLinksSub?.cancel();
+    _bloccoTimer?.cancel();
     super.dispose();
   }
 
   Future<void> _avvia() async {
+    _bloccoTimer?.cancel();
     setState(() {
       _loading = true;
       _error = null;
@@ -101,10 +104,26 @@ class _SpidCieLoginScreenState extends State<SpidCieLoginScreen> {
         ..setNavigationDelegate(
           NavigationDelegate(
             onPageStarted: (_) {
+              _bloccoTimer?.cancel();
               if (mounted) setState(() => _loading = true);
             },
-            onPageFinished: (_) {
+            onPageFinished: (url) {
               if (mounted) setState(() => _loading = false);
+              _sorvegliaPaginaNascosta(url);
+            },
+            // Certificato non valido: la connessione viene sempre chiusa
+            // (mai proceed), e si spiega cosa è successo invece di lasciare
+            // la pagina bianca.
+            onSslAuthError: (errore) {
+              errore.cancel();
+              if (!mounted) return;
+              _bloccoTimer?.cancel();
+              setState(() {
+                _loading = false;
+                _avviso = null;
+                _error =
+                    'Il sito di accesso dell’ateneo non ha presentato un certificato di sicurezza valido. Riprova tra poco.';
+              });
             },
             onWebResourceError: (error) {
               if (error.url != null &&
@@ -136,6 +155,29 @@ class _SpidCieLoginScreenState extends State<SpidCieLoginScreen> {
             'Impossibile contattare il servizio di accesso dell’ateneo. Riprova.';
       });
     }
+  }
+
+  /// La pagina CINECA che smista verso l'accesso UNISA nasce invisibile
+  /// (`body{display:none}`) e si inoltra da sola dopo pochi millisecondi.
+  /// Se resta lì, l'utente vedrebbe solo bianco: dopo qualche secondo si
+  /// mostra un errore con Riprova.
+  void _sorvegliaPaginaNascosta(String url) {
+    _bloccoTimer?.cancel();
+    final uri = Uri.tryParse(url);
+    if (uri == null ||
+        uri.host != 'unisa.idp.cineca.it' ||
+        !uri.path.contains('/oidc/authorize')) {
+      return;
+    }
+    _bloccoTimer = Timer(const Duration(seconds: 15), () {
+      if (!mounted || _completando || _error != null) return;
+      setState(() {
+        _loading = false;
+        _avviso = null;
+        _error =
+            'La pagina di accesso dell’ateneo non risponde. Riprova.';
+      });
+    });
   }
 
   NavigationDecision _onNavigationRequest(NavigationRequest request) {
@@ -268,17 +310,6 @@ class _SpidCieLoginScreenState extends State<SpidCieLoginScreen> {
     return Scaffold(
       appBar: AppBar(
         title: Text(context.l10n.loginWebTitle),
-        actions: [
-          if (_initialUrl != null)
-            IconButton(
-              icon: const Icon(Icons.open_in_browser),
-              tooltip: 'Apri nel browser esterno',
-              onPressed: () => launchUrl(
-                Uri.parse(_initialUrl!),
-                mode: LaunchMode.externalApplication,
-              ),
-            ),
-        ],
       ),
       body: Stack(
         children: [

@@ -425,11 +425,8 @@ class AdisurcService {
       await caricaCartaMensa();
     }
 
-    // Step 6: Recupera e memorizza subito il saldo mentre la sessione è attiva
-    try {
-      await getSaldo(forceRefresh: true);
-    } catch (_) {}
-
+    // Il saldo non si legge qui: lo ricarica la schermata Mensa appena il
+    // login si chiude (leggerlo due volte raddoppiava l'attesa).
     return AdisurcLoginSession(
       accessToken: accessToken,
       flag0: flag0,
@@ -803,24 +800,19 @@ class AdisurcService {
       return null;
     }
 
-    // Somma i borsellini delle diverse annate: ADiSURC non riporta il vecchio
-    // saldo sulla nuova, quindi il disponibile reale e' la somma. Valori
-    // identici tra annate vengono contati una sola volta (il gateway potrebbe
-    // rispecchiare lo stesso borsellino per p_idanac diversi).
-    final saldiPerAnno = <int, double>{};
-    for (final year in _anniCandidati()) {
-      final s = await _saldoAnno(year, token, flag0);
-      if (s != null) saldiPerAnno[year] = s;
-    }
-    if (saldiPerAnno.isNotEmpty) {
-      final distinti = saldiPerAnno.values.toSet();
-      final totale = distinti.fold<double>(0, (a, b) => a + b);
+    // Il saldo spendibile è quello dell'annata più recente che risponde.
+    // Le annate precedenti restituiscono il borsellino storico (es. 10 € del
+    // 2024) che NON va sommato: farlo gonfiava il credito mostrato.
+    // Si parte dall'annata più recente e ci si ferma alla prima che risponde
+    // (in sequenza: _saldoAnno aggiorna il token INFO-RISTORAZIONE condiviso).
+    final anni = _anniCandidati()..sort((a, b) => b.compareTo(a));
+    for (final year in anni) {
+      final saldo = await _saldoAnno(year, token, flag0);
+      if (saldo == null) continue;
       isDemo.value = false;
-      debugPrint(
-        '[ADISURC] saldo per annata=$saldiPerAnno distinti=$distinti totale=$totale',
-      );
-      await _salvaSaldoCache(totale);
-      return WalletAdisurc(saldo: totale, updatedAt: DateTime.now());
+      debugPrint('[ADISURC] saldo annata $year: $saldo');
+      await _salvaSaldoCache(saldo);
+      return WalletAdisurc(saldo: saldo, updatedAt: DateTime.now());
     }
 
     // Se la chiamata live fallisce (sessione web temporanea scaduta o offline),
@@ -1032,8 +1024,11 @@ class AdisurcService {
     return _daStringaImporto(m?.group(1));
   }
 
+  // Pagina del nuovo sito ADiSURC (WordPress, da dicembre 2026). Il vecchio
+  // indirizzo /ristorazione/mense-ed-esercizi-convenzionati/... ora è 404.
+  static const String _mensaMenuPagePath = '/mensa-di-fisciano-e-baronissi/';
   static const String mensaMenuPageUrl =
-      'https://www.adisurcampania.it/ristorazione/mense-ed-esercizi-convenzionati/mensa-di-fisciano-e-baronissi#toc-il-men-';
+      'https://www.adisurcampania.it/mensa-di-fisciano-e-baronissi/#menu-della-settimana';
   static const String _adisurcSiteOrigin = 'https://www.adisurcampania.it';
 
   /// Scarica l'elenco aggiornato dei menù giornalieri (Pranzo e Cena) della
@@ -1041,9 +1036,7 @@ class AdisurcService {
   Future<List<MensaMenuGiorno>> getMenuSettimana() async {
     final resp = await http
         .get(
-          Uri.parse(
-            '$_adisurcSiteOrigin/ristorazione/mense-ed-esercizi-convenzionati/mensa-di-fisciano-e-baronissi',
-          ),
+          Uri.parse('$_adisurcSiteOrigin$_mensaMenuPagePath'),
         )
         .timeout(_timeout);
     if (resp.statusCode < 200 || resp.statusCode >= 300) {
@@ -1057,6 +1050,59 @@ class AdisurcService {
   }
 
   List<MensaMenuGiorno> _parseMenuHtml(String html) {
+    final nuovo = _parseMenuHtmlNuovoSito(html);
+    if (nuovo.isNotEmpty) return nuovo;
+    return _parseMenuHtmlVecchioSito(html);
+  }
+
+  static const _mesiBrevi = [
+    'Gen', 'Feb', 'Mar', 'Apr', 'Mag', 'Giu',
+    'Lug', 'Ago', 'Set', 'Ott', 'Nov', 'Dic',
+  ];
+
+  /// Nuovo sito: ogni giorno è un `<a class="menu-giorno" href="…pdf"
+  /// download="menu-pranzo-AAAA-MM-GG.pdf">`, quindi pasto e data esatta si
+  /// leggono dal nome del file scaricato (anche sabato e domenica).
+  List<MensaMenuGiorno> _parseMenuHtmlNuovoSito(String html) {
+    final periodo = RegExp(
+      r'menu-mensa__periodo[^>]*>\s*([^<]+?)\s*<',
+      caseSensitive: false,
+    ).firstMatch(html)?.group(1)?.trim() ?? '';
+    final itemRe = RegExp(
+      r'href="([^"]+)"\s+download="menu-(pranzo|cena)-(\d{4})-(\d{2})-(\d{2})',
+      caseSensitive: false,
+    );
+    final perData = <DateTime, MensaMenuGiorno>{};
+    for (final m in itemRe.allMatches(html)) {
+      final href = m.group(1)!.trim();
+      final url = href.startsWith('http')
+          ? href
+          : '$_adisurcSiteOrigin${href.startsWith('/') ? '' : '/'}$href';
+      final cena = m.group(2)!.toLowerCase() == 'cena';
+      final data = DateTime(
+        int.parse(m.group(3)!),
+        int.parse(m.group(4)!),
+        int.parse(m.group(5)!),
+      );
+      final esistente = perData[data] ??
+          MensaMenuGiorno(
+            weekday: data.weekday,
+            nomeGiorno: _nomeGiorno(data.weekday),
+            nomeGiornoBreve: _nomeGiornoBreve(data.weekday),
+            giornoNumero: data.day.toString(),
+            meseNome: _mesiBrevi[data.month - 1],
+            anno: data.year.toString(),
+            settimanaLabel: periodo,
+          );
+      perData[data] = cena
+          ? esistente.copyWith(cenaPdfUrl: url)
+          : esistente.copyWith(pranzoPdfUrl: url);
+    }
+    final date = perData.keys.toList()..sort();
+    return [for (final d in date) perData[d]!];
+  }
+
+  List<MensaMenuGiorno> _parseMenuHtmlVecchioSito(String html) {
     // Divide la pagina nei blocchi "Menu pranzo" e "Menu cena"
     final sectionRegex = RegExp(
       r'field--name-field-titolo[^>]*>\s*([^<]+?)\s*</div>([\s\S]*?)(?=field--name-field-titolo|<h2>Come pagare</h2>|$)',

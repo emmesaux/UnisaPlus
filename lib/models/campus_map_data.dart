@@ -38,11 +38,15 @@ class CampusRoomPin {
 class CampusFloorData {
   final String floorLabel;
   final String mapImage;
+
+  /// Id della mappa EasyRoom (chiave in `planimetrie_vettoriali.json`).
+  final String mapId;
   final List<CampusRoomPin> rooms;
 
   const CampusFloorData({
     required this.floorLabel,
     required this.mapImage,
+    this.mapId = '',
     required this.rooms,
   });
 
@@ -59,6 +63,7 @@ class CampusFloorData {
     return CampusFloorData(
       floorLabel: json['floor_label']?.toString() ?? 'Piano',
       mapImage: json['map_image']?.toString() ?? '',
+      mapId: json['map_id']?.toString() ?? '',
       rooms: list,
     );
   }

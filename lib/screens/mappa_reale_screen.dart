@@ -4,6 +4,7 @@ import 'package:latlong2/latlong.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../models/campus_map_data.dart';
 import '../models/edificio_geo.dart';
+import '../models/punto_interesse.dart';
 import '../services/api_service.dart';
 import '../widgets/app_segmented.dart';
 import 'edificio_map_screen.dart';
@@ -38,6 +39,11 @@ class _MappaRealeScreenState extends State<MappaRealeScreen> {
   List<EdificioGeo> _edifici = const [];
   String _query = '';
   CategoriaPunto _categoria = CategoriaPunto.tutti;
+  List<PuntoInteresse> _punti = const [];
+
+  /// Filtro sui punti di interesse (bar, defibrillatori); null = tutti
+  /// quando la categoria è "Tutti", nessuno con le altre categorie.
+  TipoPunto? _tipoPunto;
 
   static const _centri = {
     PoloMappa.fisciano: (LatLng(40.77205, 14.79090), 16.3),
@@ -61,11 +67,13 @@ class _MappaRealeScreenState extends State<MappaRealeScreen> {
     final risultati = await Future.wait([
       CampusMapRepository.instance.getBuildings(),
       EdificiGeoRepository.instance.getAll(),
+      PuntiInteresseRepository.instance.getAll(),
     ]);
     if (!mounted) return;
     setState(() {
       _datiEasyRoom = risultati[0] as Map<String, CampusBuildingData>;
       _edifici = risultati[1] as List<EdificioGeo>;
+      _punti = risultati[2] as List<PuntoInteresse>;
     });
   }
 
@@ -81,6 +89,270 @@ class _MappaRealeScreenState extends State<MappaRealeScreen> {
       }
       return true;
     }).toList();
+  }
+
+  /// I punti di interesse si vedono solo scegliendo il loro filtro: con
+  /// "Tutti" la mappa resta leggibile (solo edifici).
+  List<PuntoInteresse> get _puntiVisibili {
+    final tipo = _tipoPunto;
+    if (tipo == null) return const [];
+    return _punti.where((p) => p.polo == _poloKey && p.tipo == tipo).toList();
+  }
+
+  final Map<EdificioGeo, double> _aree = {};
+
+  /// Area approssimata del footprint (per dare priorità alle etichette).
+  double _area(EdificioGeo ed) => _aree[ed] ??= () {
+        final pts = ed.poligono;
+        var a = 0.0;
+        for (var i = 0; i < pts.length; i++) {
+          final p = pts[i], q = pts[(i + 1) % pts.length];
+          a += p.longitude * q.latitude - q.longitude * p.latitude;
+        }
+        return a.abs();
+      }();
+
+  /// Etichette degli edifici senza sovrapposizioni: si mostrano prima quelle
+  /// degli edifici più grandi; le altre compaiono zoomando.
+  Widget _etichetteSenzaSovrapposizioni(
+    List<EdificioGeo> edifici, {
+    List<PuntoInteresse> daNonCoprire = const [],
+  }) {
+    return Builder(builder: (ctx) {
+      final cam = MapCamera.of(ctx);
+      final ordinati = [...edifici]
+        ..sort((a, b) => _area(b).compareTo(_area(a)));
+      // Con un filtro attivo i segnaposto hanno la precedenza: le etichette
+      // che finirebbero sotto un cerchio non si disegnano.
+      final occupati = <Rect>[
+        for (final p in daNonCoprire)
+          Rect.fromCenter(
+              center: cam.projectAtZoom(p.posizione), width: 46, height: 46),
+      ];
+      final markers = <Marker>[];
+      for (final ed in ordinati) {
+        final c = cam.projectAtZoom(ed.centro);
+        final r = Rect.fromCenter(center: c, width: 74, height: 28);
+        if (occupati.any((o) => o.overlaps(r))) continue;
+        occupati.add(r);
+        markers.add(Marker(
+          point: ed.centro,
+          width: 70,
+          height: 24,
+          alignment: Alignment.center,
+          child: _Etichetta(edificio: ed, onTap: () => _apri(ed)),
+        ));
+      }
+      return MarkerLayer(markers: markers);
+    });
+  }
+
+  /// Segnaposto dei punti di interesse, raggruppati quando sono più vicini
+  /// di ~44 px sullo schermo: il gruppo mostra il numero e apre l'elenco.
+  Widget _puntiRaggruppati(List<PuntoInteresse> punti) {
+    return Builder(builder: (ctx) {
+      final cam = MapCamera.of(ctx);
+      final gruppi = <List<PuntoInteresse>>[];
+      final centri = <Offset>[];
+      for (final p in punti) {
+        final o = cam.projectAtZoom(p.posizione);
+        final i = centri.indexWhere((c) => (c - o).distance < 44);
+        if (i >= 0) {
+          gruppi[i].add(p);
+        } else {
+          gruppi.add([p]);
+          centri.add(o);
+        }
+      }
+      return MarkerLayer(markers: [
+        for (final g in gruppi)
+          Marker(
+            point: g.first.posizione,
+            width: 40,
+            height: 40,
+            alignment: Alignment.center,
+            child: GestureDetector(
+              onTap: () => g.length == 1 ? _apriPunto(g.first) : _apriGruppo(g),
+              child: g.length == 1 ? _Segnaposto(punto: g.first) : _Gruppo(punti: g),
+            ),
+          ),
+      ]);
+    });
+  }
+
+  void _apriGruppo(List<PuntoInteresse> g) {
+    showModalBottomSheet(
+      context: context,
+      showDragHandle: true,
+      isScrollControlled: true,
+      builder: (ctx) => SafeArea(
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+            maxHeight: MediaQuery.sizeOf(ctx).height * 0.6,
+          ),
+          child: ListView(
+            shrinkWrap: true,
+            padding: const EdgeInsets.only(bottom: 12),
+            children: [
+              for (final p in g)
+                ListTile(
+                  leading: p.avatar(40),
+                  title: Text(p.nome,
+                      maxLines: 2, overflow: TextOverflow.ellipsis),
+                  subtitle: Text(
+                    [p.dove, if (p.piano.isNotEmpty) p.piano].join(' · '),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () {
+                    Navigator.of(ctx).pop();
+                    _apriPunto(p);
+                  },
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  void _apriPunto(PuntoInteresse p) {
+    final scheme = Theme.of(context).colorScheme;
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: scheme.surface,
+      showDragHandle: true,
+      // Altezza libera + scorrimento: con logo e più pulsanti il contenuto
+      // supera lo spazio standard del pannello (overflow sugli schermi stretti).
+      isScrollControlled: true,
+      constraints: BoxConstraints(
+        maxHeight: MediaQuery.sizeOf(context).height * 0.85,
+      ),
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
+      ),
+      builder: (ctx) {
+        final tt = Theme.of(ctx).textTheme;
+        Widget riga(IconData i, String t) => Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Icon(i, size: 18, color: scheme.onSurfaceVariant),
+                  const SizedBox(width: 10),
+                  Expanded(child: Text(t, style: tt.bodyMedium)),
+                ],
+              ),
+            );
+        return SafeArea(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (p.logo.isNotEmpty) ...[
+                  // Logo intero al posto del cerchietto: quelli a scritta
+                  // nel cerchio piccolo non si leggono.
+                  Container(
+                    width: double.infinity,
+                    height: 84,
+                    padding: const EdgeInsets.all(8),
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Image.asset(p.logo, fit: BoxFit.contain),
+                  ),
+                  const SizedBox(height: 12),
+                  Text(p.nome,
+                      style:
+                          tt.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
+                ] else
+                  Row(
+                    children: [
+                      p.avatar(44),
+                      const SizedBox(width: 14),
+                      Expanded(
+                        child: Text(p.nome,
+                            style: tt.titleMedium
+                                ?.copyWith(fontWeight: FontWeight.w700)),
+                      ),
+                    ],
+                  ),
+                const SizedBox(height: 16),
+                riga(Icons.place_outlined,
+                    [p.dove, if (p.piano.isNotEmpty) p.piano].join(' · ')),
+                if (p.orario.isNotEmpty) riga(Icons.schedule, p.orario),
+                if (p.nota.isNotEmpty) riga(Icons.info_outline, p.nota),
+                if (p.stanza.isNotEmpty)
+                  riga(Icons.meeting_room_outlined, 'Stanza ${p.stanza}'),
+                if (p.indicativa)
+                  riga(Icons.my_location,
+                      'Il segnaposto indica l\'edificio, non il punto esatto.'),
+                const SizedBox(height: 8),
+                Row(
+                  children: [
+                    if (p.telefono.isNotEmpty) ...[
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          onPressed: () => launchUrl(Uri(
+                              scheme: 'tel',
+                              path: p.telefono.replaceAll(' ', ''))),
+                          icon: const Icon(Icons.call_outlined),
+                          label: Text(p.telefono),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                    ],
+                    Expanded(
+                      child: FilledButton.icon(
+                        onPressed: () => launchUrl(
+                          Uri.parse(
+                              'https://www.google.com/maps/dir/?api=1&destination=${p.posizione.latitude},${p.posizione.longitude}&travelmode=walking'),
+                          mode: LaunchMode.externalApplication,
+                        ),
+                        icon: const Icon(Icons.directions_walk),
+                        label: const Text('Indicazioni'),
+                      ),
+                    ),
+                  ],
+                ),
+                if (p.mapId.isNotEmpty &&
+                    _datiEasyRoom[p.edificio] != null) ...[
+                  const SizedBox(height: 10),
+                  SizedBox(
+                    width: double.infinity,
+                    child: OutlinedButton.icon(
+                      onPressed: () {
+                        final b = _datiEasyRoom[p.edificio]!;
+                        final idx =
+                            b.floors.indexWhere((f) => f.mapId == p.mapId);
+                        Navigator.of(ctx).pop();
+                        Navigator.of(context).push(MaterialPageRoute(
+                          builder: (_) => EdificioMapScreen(
+                            building: b,
+                            api: widget.api,
+                            initialFloorIndex: idx >= 0 ? idx : null,
+                          ),
+                        ));
+                      },
+                      icon: const Icon(Icons.layers_outlined),
+                      label: const Text('Vedi il piano'),
+                    ),
+                  ),
+                ],
+                const SizedBox(height: 10),
+                Text('Fonte: ${p.fonte}',
+                    style: tt.bodySmall
+                        ?.copyWith(color: scheme.onSurfaceVariant)),
+              ],
+            ),
+          ),
+        );
+      },
+    );
   }
 
   List<EdificioGeo> get _risultati {
@@ -121,6 +393,14 @@ class _MappaRealeScreenState extends State<MappaRealeScreen> {
 
   void _apri(EdificioGeo ed) {
     final building = _buildingDi(ed);
+    // Edificio con aule: si entra subito nella planimetria, senza passare
+    // dal pannello con il tasto "Vedi le aule".
+    if (building != null && !ed.isMensa && !ed.isBiblioteca) {
+      Navigator.of(context).push(MaterialPageRoute(
+        builder: (_) => EdificioMapScreen(building: building, api: widget.api),
+      ));
+      return;
+    }
     showModalBottomSheet(
       context: context,
       backgroundColor: Theme.of(context).colorScheme.surface,
@@ -302,10 +582,28 @@ class _MappaRealeScreenState extends State<MappaRealeScreen> {
                     child: FilterChip(
                       label: Text(cat.label),
                       avatar: Icon(cat.icon, size: 16),
-                      selected: _categoria == cat,
+                      selected: _categoria == cat && _tipoPunto == null,
                       showCheckmark: false,
                       visualDensity: VisualDensity.compact,
-                      onSelected: (_) => setState(() => _categoria = cat),
+                      onSelected: (_) => setState(() {
+                        _categoria = cat;
+                        _tipoPunto = null;
+                      }),
+                    ),
+                  ),
+                for (final tipo in TipoPunto.values)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 4),
+                    child: FilterChip(
+                      label: Text(tipo.label),
+                      avatar: Icon(tipo.icon, size: 16),
+                      selected: _tipoPunto == tipo,
+                      showCheckmark: false,
+                      visualDensity: VisualDensity.compact,
+                      onSelected: (_) => setState(() {
+                        _categoria = CategoriaPunto.tutti;
+                        _tipoPunto = _tipoPunto == tipo ? null : tipo;
+                      }),
                     ),
                   ),
               ],
@@ -352,20 +650,11 @@ class _MappaRealeScreenState extends State<MappaRealeScreen> {
                             ),
                         ],
                       ),
-                      // Etichette al centro di ogni edificio (anch'esse toccabili).
-                      MarkerLayer(
-                        markers: [
-                          for (final ed in edifici)
-                            Marker(
-                              point: ed.centro,
-                              width: 70,
-                              height: 24,
-                              alignment: Alignment.center,
-                              child: _Etichetta(
-                                  edificio: ed, onTap: () => _apri(ed)),
-                            ),
-                        ],
-                      ),
+                      // Etichette degli edifici (toccabili), senza sovrapposizioni.
+                      _etichetteSenzaSovrapposizioni(edifici,
+                          daNonCoprire: _puntiVisibili),
+                      // Bar, associazioni, defibrillatori: solo col loro filtro.
+                      _puntiRaggruppati(_puntiVisibili),
                     ],
                   ),
                 ),
@@ -454,6 +743,61 @@ class _MappaRealeScreenState extends State<MappaRealeScreen> {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _Segnaposto extends StatelessWidget {
+  const _Segnaposto({required this.punto});
+  final PuntoInteresse punto;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = punto;
+    return Center(
+      child: Container(
+        width: 34,
+        height: 34,
+        decoration: BoxDecoration(
+          color: p.tipo.colore,
+          shape: BoxShape.circle,
+          border: Border.all(
+              color: p.logo.isEmpty ? Colors.white : p.tipo.colore, width: 2),
+          boxShadow: const [
+            BoxShadow(color: Colors.black38, blurRadius: 4, offset: Offset(0, 2)),
+          ],
+        ),
+        child: p.logo.isEmpty
+            ? Icon(p.tipo.icon, size: 18, color: Colors.white)
+            : p.avatar(30),
+      ),
+    );
+  }
+}
+
+/// Più punti vicini: un solo cerchio con il numero.
+class _Gruppo extends StatelessWidget {
+  const _Gruppo({required this.punti});
+  final List<PuntoInteresse> punti;
+
+  @override
+  Widget build(BuildContext context) {
+    final colore = punti.first.tipo.colore;
+    return Container(
+      decoration: BoxDecoration(
+        color: colore,
+        shape: BoxShape.circle,
+        border: Border.all(color: Colors.white, width: 2.5),
+        boxShadow: const [
+          BoxShadow(color: Colors.black45, blurRadius: 5, offset: Offset(0, 2)),
+        ],
+      ),
+      alignment: Alignment.center,
+      child: Text(
+        '${punti.length}',
+        style: const TextStyle(
+            color: Colors.white, fontWeight: FontWeight.w800, fontSize: 16),
       ),
     );
   }
